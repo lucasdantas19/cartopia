@@ -40,6 +40,7 @@ class Delivery extends Model
         'sender_access_token_hash',
         'sender_access_token_encrypted',
         'opened_at',
+        'delivery_confirmation_viewed_at',
     ];
 
     protected function casts(): array
@@ -49,6 +50,7 @@ class Delivery extends Model
             'arrives_at' => 'immutable_datetime:UTC',
             'final_duration_minutes' => 'integer',
             'opened_at' => 'immutable_datetime:UTC',
+            'delivery_confirmation_viewed_at' => 'immutable_datetime:UTC',
             'unlocked_at' => 'immutable_datetime:UTC',
             'unlock_attempts' => 'integer',
             'unlock_state' => 'array',

@@ -16,12 +16,16 @@ export function parseDeliveryLink(url: string): DeliveryLink | null {
   const match = parsed.pathname.match(/\/d\/([^/]+)$/)
   const token = parsed.hash.match(/(?:^|[&#])token=([^&]+)/)?.[1]
 
-  if (!match || !token) return null
+  if (!['https:', 'http:'].includes(parsed.protocol) || !match || !token) return null
 
-  return {
-    publicId: decodeURIComponent(match[1]),
-    token: decodeURIComponent(token),
-    role: parsed.hash.includes('role=sender') ? 'sender' : 'recipient',
+  try {
+    return {
+      publicId: decodeURIComponent(match[1]),
+      token: decodeURIComponent(token),
+      role: parsed.hash.split('&').includes('role=sender') ? 'sender' : 'recipient',
+    }
+  } catch {
+    return null
   }
 }
 

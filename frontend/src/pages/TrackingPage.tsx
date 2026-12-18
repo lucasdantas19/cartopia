@@ -193,6 +193,10 @@ export function TrackingPage({ publicId, onHome, onPrivacy }: TrackingPageProps)
       : 'Atualização automática ativa.'
   const originMapLocation = delivery.delivery_mode === 'playful' ? undefined : mapLocation(delivery.origin, delivery.origin_location, 'origin')
   const destinationMapLocation = delivery.delivery_mode === 'playful' ? undefined : mapLocation(delivery.destination, delivery.destination_location, 'destination')
+  const mapDestination = destinationMapLocation ?? (delivery.destination_revealed === false ? originMapLocation : undefined)
+  const destinationLabel = delivery.destination_revealed === false && delivery.access_role === 'recipient'
+    ? 'Destino surpresa'
+    : locationLabel(delivery.destination, delivery.destination_location)
 
   if (new URLSearchParams(window.location.search).get('carta') === '1' && message !== null) {
     return (
@@ -216,16 +220,16 @@ export function TrackingPage({ publicId, onHome, onPrivacy }: TrackingPageProps)
   return <Shell eyebrow="Acompanhamento da aventura" onHome={onHome} onPrivacy={onPrivacy}>
     <TrackingHeader recipientName={delivery.recipient_name} senderName={delivery.sender_name} accessRole={auth.role} statusClass={visualStatus.toLowerCase()} statusLabel={statusLabel(visualStatus)} />
     {delivery.delivery_mode === 'playful' ? (
-      <PlayfulJourney originLabel={delivery.origin} destinationLabel={delivery.destination} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
+      <PlayfulJourney originLabel={delivery.origin} destinationLabel={destinationLabel} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
     ) : (
-      <JourneyProgress originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={locationLabel(delivery.destination, delivery.destination_location)} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
+      <JourneyProgress originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={destinationLabel} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
     )}
     <p className={`tracking-sync-status ${visibleRealtimeStatus === 'unavailable' ? 'unavailable' : ''}`} role="status">
       {lastUpdatedAt ? `Atualizado às ${formatUpdatedAt(lastUpdatedAt)}. ` : ''}{syncMessage}
     </p>
-    <JourneyPassport publicId={delivery.public_id} originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={locationLabel(delivery.destination, delivery.destination_location)} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} status={visualStatus} steps={delivery.steps} finalDurationMinutes={delivery.final_duration_minutes} hiddenStepsCount={delivery.hidden_steps_count} nextStepArrivesAt={delivery.next_step_arrives_at} now={now} />
+    <JourneyPassport publicId={delivery.public_id} originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={destinationLabel} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} status={visualStatus} steps={delivery.steps} finalDurationMinutes={delivery.final_duration_minutes} hiddenStepsCount={delivery.hidden_steps_count} destinationRevealed={delivery.destination_revealed !== false} nextStepArrivesAt={delivery.next_step_arrives_at} now={now} />
     {visibleRealtimeStatus === 'received' && <p className="realtime-indicator" role="status">Sinal em tempo real recebido.</p>}
-    {originMapLocation && destinationMapLocation && <DeliveryMap origin={originMapLocation} destination={destinationMapLocation} stops={delivery.steps.flatMap((step, index) => step.location?.latitude !== undefined && step.location.longitude !== undefined ? [{ code: `step-${index}`, label: step.location.label, description: step.description ?? '', coordinates: [step.location.longitude, step.location.latitude] as [number, number], arrivesAt: step.arrives_at }] : [])} routeLegs={delivery.route_legs} hiddenStepsCount={delivery.hidden_steps_count} nextStepArrivesAt={delivery.next_step_arrives_at} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} />}
+    {originMapLocation && mapDestination && <DeliveryMap origin={originMapLocation} destination={mapDestination} stops={delivery.steps.flatMap((step, index) => step.location?.latitude !== undefined && step.location.longitude !== undefined ? [{ code: `step-${index}`, label: step.location.label, description: step.description ?? '', coordinates: [step.location.longitude, step.location.latitude] as [number, number], arrivesAt: step.arrives_at }] : [])} routeLegs={delivery.route_legs} hiddenStepsCount={delivery.hidden_steps_count} destinationRevealed={delivery.destination_revealed !== false} nextStepArrivesAt={delivery.next_step_arrives_at} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} />}
     <DeliveryDetails startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} />
     {delivery.access_role === 'sender' ? <SenderOpeningStatus openedAt={delivery.opened_at} challengeLocked={delivery.unlock_locked} resettingChallenge={resettingChallenge} onResetChallenge={() => { void resetChallenge() }} /> : challenge && !challenge.solved ? <DeliveryChallenge type={challenge.type === 'hangman' ? 'hangman' : 'password'} pattern={challenge.pattern} guessedLetters={challenge.guessedLetters} wrongLetters={challenge.wrongLetters} attemptsRemaining={challenge.attemptsRemaining} error={challengeError} submitting={challengeSubmitting} onSubmit={(answer) => { void solveChallenge(answer) }} /> : <LetterReveal key={message ?? 'closed'} courier={delivery.courier} canOpen={canOpen} opening={opening} message={message} error={messageError} onOpen={() => { void revealMessage() }} />}
   </Shell>

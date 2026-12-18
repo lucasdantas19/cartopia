@@ -1,4 +1,4 @@
-import { colors } from '../src/theme'
+import { colors, fontFamilies, radii, spacing } from '../src/theme'
 import { useState } from 'react'
 import { Link, useRouter } from 'expo-router'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -40,7 +40,7 @@ export default function AuthScreen() {
       } else {
         await signIn(email.trim(), password)
       }
-      router.replace({ pathname: '/journeys', params: { section: 'incoming' } })
+      router.replace('/')
     } catch (caught) {
       if (caught instanceof ApiError && caught.errors) {
         setFieldErrors({
@@ -135,24 +135,24 @@ export default function AuthScreen() {
 const styles = StyleSheet.create({
   safeArea: { backgroundColor: colors.background, flex: 1 },
   keyboardView: { flex: 1 },
-  container: { flexGrow: 1, padding: 28, backgroundColor: colors.background },
-  back: { color: colors.primary, fontSize: 16, marginBottom: 48 },
-  title: { color: colors.ink, fontSize: 32, fontWeight: '800', marginBottom: 12 },
-  body: { color: colors.muted, fontSize: 16, lineHeight: 24, marginBottom: 28 },
-  label: { color: colors.ink, fontSize: 14, fontWeight: '700', marginBottom: 6, marginTop: 8 },
-  input: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 12, borderWidth: 1, fontSize: 16, marginBottom: 4, padding: 16 },
-  passwordRow: { alignItems: 'center', backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 12, borderWidth: 1, flexDirection: 'row', marginBottom: 4 },
-  passwordInput: { flex: 1, fontSize: 16, padding: 16 },
-  showPasswordButton: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-  showPasswordText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  fieldError: { color: '#b42318', fontSize: 13, marginBottom: 6, marginTop: 3 },
-  passwordRequirements: { backgroundColor: '#f7f5fb', borderRadius: 10, marginBottom: 8, marginTop: 4, padding: 12 },
-  passwordRequirementsTitle: { color: colors.ink, fontSize: 13, fontWeight: '700', marginBottom: 5 },
-  passwordRequirement: { color: colors.muted, fontSize: 13, lineHeight: 20 },
-  passwordRequirementValid: { color: '#27724b' },
-  error: { color: '#b42318', marginBottom: 12 },
-  button: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: 12, marginTop: 8, padding: 16 },
-  buttonText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
-  switchButton: { alignItems: 'center', padding: 16 },
-  switchText: { color: colors.primary, fontSize: 16, fontWeight: '700' },
+  container: { backgroundColor: colors.background, flexGrow: 1, padding: spacing.xl, paddingBottom: spacing['4xl'] },
+  back: { color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 14, marginBottom: spacing['2xl'], minHeight: 44, textAlignVertical: 'center' },
+  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 36, marginBottom: spacing.sm },
+  body: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginBottom: spacing.xl },
+  label: { color: colors.ink, fontFamily: fontFamilies.semiBold, fontSize: 13, marginBottom: 6, marginTop: spacing.sm },
+  input: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginBottom: 4, minHeight: 50, paddingHorizontal: spacing.md },
+  passwordRow: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', marginBottom: 4, minHeight: 50 },
+  passwordInput: { color: colors.ink, flex: 1, fontFamily: fontFamilies.regular, fontSize: 15, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  showPasswordButton: { justifyContent: 'center', minHeight: 48, paddingHorizontal: spacing.md },
+  showPasswordText: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 12 },
+  fieldError: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 12, marginBottom: 6, marginTop: 3 },
+  passwordRequirements: { backgroundColor: colors.sand, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, marginBottom: spacing.sm, marginTop: spacing.sm, padding: spacing.md },
+  passwordRequirementsTitle: { color: colors.ink, fontFamily: fontFamilies.semiBold, fontSize: 13, marginBottom: 5 },
+  passwordRequirement: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 12, lineHeight: 19 },
+  passwordRequirementValid: { color: colors.green },
+  error: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 13, marginBottom: spacing.md },
+  button: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radii.md, justifyContent: 'center', marginTop: spacing.md, minHeight: 50, paddingHorizontal: spacing.lg },
+  buttonText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
+  switchButton: { alignItems: 'center', minHeight: 48, justifyContent: 'center', padding: spacing.md },
+  switchText: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 14 },
 })

@@ -1,7 +1,7 @@
 import { LocationPicker } from './LocationPicker'
 import type { Coordinates, DeliveryLocation } from '../../domain/delivery/locations'
 import type { DeliveryLocationValue } from '../../domain/delivery/types'
-import type { SavedLocation } from '../../services/api'
+import type { SavedLocation } from '../../domain/account/types'
 
 interface EndpointLocationFieldProps {
   label: string

@@ -1,4 +1,4 @@
-import type { AccountDelivery, SavedRecipient } from '../services/api'
+import type { AccountDelivery, SavedRecipient } from '../domain/account/types'
 
 export function filterSavedRecipients(recipients: SavedRecipient[], query: string): SavedRecipient[] {
   const normalizedQuery = query.trim().toLocaleLowerCase()

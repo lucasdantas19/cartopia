@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Keyboard,
@@ -13,9 +13,11 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import MapView, { Marker, type LatLng } from 'react-native-maps'
+import MapView, { type LatLng } from 'react-native-maps'
 import { mapboxAccessToken } from '../config'
-import type { DeliveryLocation } from '../domain'
+import { getCurrentLocation } from '../currentLocation'
+import { currentLocationErrorMessage } from '../locationFeedback'
+import type { DeliveryLocation, SavedLocation } from '../domain'
 
 type PlaceFeature = {
   id?: string
@@ -29,10 +31,11 @@ type PlaceFeature = {
 }
 
 type Props = {
-  kind: 'origin' | 'destination'
+  kind: 'origin' | 'destination' | 'stop'
   initialCenter: LatLng
   initialLocation: DeliveryLocation | null
   otherLocation: DeliveryLocation | null
+  savedLocations?: SavedLocation[]
   onClose: () => void
   onSelect: (location: DeliveryLocation) => void
 }
@@ -41,20 +44,89 @@ function placeLabel(feature: PlaceFeature) {
   return feature.properties?.full_address || feature.properties?.name || 'Lugar encontrado'
 }
 
-export function RealLocationPicker({ kind, initialCenter, initialLocation, otherLocation, onClose, onSelect }: Props) {
+export function RealLocationPicker({ kind, initialCenter, initialLocation, otherLocation, savedLocations = [], onClose, onSelect }: Props) {
   const mapRef = useRef<MapView>(null)
-  const [point, setPoint] = useState<LatLng | null>(initialLocation)
-  const [label, setLabel] = useState(initialLocation?.label ?? '')
+  const [point, setPoint] = useState<LatLng>(initialLocation ?? initialCenter)
+  const [label, setLabel] = useState(initialLocation?.label ?? 'Local selecionado no mapa')
+  const [address, setAddress] = useState(initialLocation?.label ?? '')
+  const [nameChoice, setNameChoice] = useState<'address' | 'home' | 'work' | 'custom'>(initialLocation ? 'custom' : 'address')
+  const [customName, setCustomName] = useState(initialLocation?.label ?? '')
+  const [nameMenuOpen, setNameMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PlaceFeature[]>([])
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
+  const [locating, setLocating] = useState(false)
+
+  useEffect(() => {
+    setPoint(initialLocation ?? initialCenter)
+    setLabel(initialLocation?.label ?? 'Local selecionado no mapa')
+    setAddress(initialLocation?.label ?? '')
+    setCustomName(initialLocation?.label ?? '')
+    setNameChoice(initialLocation ? 'custom' : 'address')
+    setNameMenuOpen(false)
+    setQuery(initialLocation?.label ?? '')
+    setResults([])
+    setError('')
+    if (initialLocation) {
+      mapRef.current?.animateToRegion({
+        latitude: initialLocation.latitude,
+        longitude: initialLocation.longitude,
+        latitudeDelta: 0.03,
+        longitudeDelta: 0.03,
+      }, 250)
+    }
+  }, [kind, initialLocation, initialCenter])
+
+  useEffect(() => {
+    if (!point || !mapboxAccessToken) return
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ longitude: String(point.longitude), latitude: String(point.latitude), access_token: mapboxAccessToken, language: 'pt' })
+        const response = await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?${params}`)
+        if (!response.ok) return
+        const payload = await response.json() as { features?: PlaceFeature[] }
+        const identified = payload.features?.[0] ? placeLabel(payload.features[0]) : ''
+        if (!active || !identified) return
+        setAddress(identified)
+        if (nameChoice === 'address') setLabel(identified)
+      } catch {
+        // The map selection remains usable when reverse geocoding is unavailable.
+      }
+    }, 350)
+    return () => { active = false; clearTimeout(timer) }
+  }, [point, nameChoice])
 
   function choosePoint(coordinate: LatLng) {
     setPoint(coordinate)
-    setLabel('')
+    setAddress('')
+    setLabel('Local selecionado no mapa')
+    setNameChoice('address')
     setResults([])
     setError('')
+  }
+
+  async function useCurrentLocation() {
+    setLocating(true)
+    setError('')
+    try {
+      const location = await getCurrentLocation()
+      setPoint(location)
+      setLabel(location.label)
+      setAddress(location.label)
+      setNameChoice('address')
+      setQuery(location.label)
+      setResults([])
+      mapRef.current?.animateToRegion({ ...location, latitudeDelta: 0.03, longitudeDelta: 0.03 }, 350)
+    } catch (caught) {
+      const reason = caught instanceof Error && ['permission', 'unavailable'].includes(caught.message)
+        ? caught.message as 'permission' | 'unavailable'
+        : 'failed'
+      setError(currentLocationErrorMessage(reason))
+    } finally {
+      setLocating(false)
+    }
   }
 
   async function searchPlaces() {
@@ -100,6 +172,8 @@ export function RealLocationPicker({ kind, initialCenter, initialLocation, other
     const selected = { latitude: coordinates[1], longitude: coordinates[0] }
     setPoint(selected)
     setLabel(placeLabel(feature))
+    setAddress(placeLabel(feature))
+    setNameChoice('address')
     setQuery(placeLabel(feature))
     setResults([])
     setError('')
@@ -108,13 +182,14 @@ export function RealLocationPicker({ kind, initialCenter, initialLocation, other
   }
 
   function confirm() {
-    const name = label.trim()
-    if (!point) {
-      setError('Pesquise um lugar ou toque no mapa para marcar o ponto.')
-      return
-    }
-    if (!name || name.length > 160) {
-      setError('Dê um nome ao lugar com até 160 caracteres.')
+    const name = (
+      nameChoice === 'home' ? 'Minha casa'
+        : nameChoice === 'work' ? 'Trabalho'
+          : nameChoice === 'custom' ? customName.trim() || initialLocation?.label || label
+            : label || address || 'Local selecionado no mapa'
+    ).trim()
+    if (name.length > 160) {
+      setError('O nome deve ter até 160 caracteres.')
       return
     }
     if (otherLocation?.latitude === point.latitude && otherLocation.longitude === point.longitude) {
@@ -133,106 +208,124 @@ export function RealLocationPicker({ kind, initialCenter, initialLocation, other
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.container}
         >
-          <View style={styles.header}>
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
-              <Text style={styles.closeText}>Cancelar</Text>
-            </Pressable>
-            <Text style={styles.title}>
-              {kind === 'origin' ? 'Escolher origem' : 'Escolher destino'}
-            </Text>
-          </View>
-          <Text style={styles.instruction}>
-            Pesquise um endereço ou toque no mapa para marcar {kind === 'origin' ? 'de onde a carta vai partir' : 'onde a carta vai chegar'}.
-          </Text>
-
-          {mapboxAccessToken ? (
-            <View style={styles.searchArea}>
-              <Text style={styles.label}>Pesquisar lugar ou endereço</Text>
-              <View style={styles.searchRow}>
-                <TextInput
-                  accessibilityLabel="Pesquisar lugar ou endereço"
-                  autoCorrect={false}
-                  onChangeText={setQuery}
-                  onSubmitEditing={() => void searchPlaces()}
-                  placeholder="Ex.: Parque da Jaqueira"
-                  returnKeyType="search"
-                  style={styles.searchInput}
-                  value={query}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={searching}
-                  onPress={() => void searchPlaces()}
-                  style={styles.searchButton}
-                >
-                  {searching ? (
-                    <ActivityIndicator color="#ffffff" />
-                  ) : (
-                    <Text style={styles.searchButtonText}>Buscar</Text>
-                  )}
-                </Pressable>
-              </View>
-              {results.length > 0 ? (
-                <ScrollView keyboardShouldPersistTaps="always" style={styles.results}>
-                  {results.map((feature, index) => (
-                    <Pressable
-                      accessibilityRole="button"
-                      key={feature.id ?? index}
-                      onPress={() => selectResult(feature)}
-                      style={styles.result}
-                    >
-                      <Text style={styles.resultText}>{placeLabel(feature)}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
+          <View style={styles.mapContainer}>
+            <MapView
+              initialRegion={{
+                latitude: initialLocation?.latitude ?? initialCenter.latitude,
+                longitude: initialLocation?.longitude ?? initialCenter.longitude,
+                latitudeDelta: initialLocation ? 0.03 : 0.08,
+                longitudeDelta: initialLocation ? 0.03 : 0.08,
+              }}
+              onRegionChangeComplete={(region) => setPoint({
+                latitude: region.latitude,
+                longitude: region.longitude,
+              })}
+              ref={mapRef}
+              style={styles.map}
+            >
+            </MapView>
+            <View pointerEvents="none" style={styles.centerMarker}>
+              <View style={[styles.markerDot, kind === 'destination' ? styles.destinationMarker : undefined]} />
+            </View>
+            <View style={styles.searchOverlay}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onClose} style={styles.backButton}>
+                <Text style={styles.backText}>‹</Text>
+              </Pressable>
+              {mapboxAccessToken ? (
+                <View style={styles.searchBox}>
+                  <TextInput
+                    accessibilityLabel="Pesquisar endereço"
+                    autoCorrect={false}
+                    onChangeText={(value) => {
+                      setQuery(value)
+                      setResults([])
+                    }}
+                    onSubmitEditing={() => void searchPlaces()}
+                    placeholder="Buscar endereço"
+                    returnKeyType="search"
+                    style={styles.searchInput}
+                    value={query}
+                  />
+                  <Pressable accessibilityRole="button" disabled={searching} onPress={() => void searchPlaces()} style={styles.searchButton}>
+                    {searching ? <ActivityIndicator color="#7028E4" size="small" /> : <Text style={styles.searchButtonText}>Buscar</Text>}
+                  </Pressable>
+                  {results.length > 0 || error ? (
+                    <View style={styles.suggestions}>
+                      {results.map((feature, index) => (
+                        <Pressable accessibilityRole="button" key={feature.id ?? index} onPress={() => selectResult(feature)} style={styles.suggestion}>
+                          <Text numberOfLines={2} style={styles.resultText}>{placeLabel(feature)}</Text>
+                        </Pressable>
+                      ))}
+                      {!results.length && error ? <Text style={styles.inlineMessage}>{error}</Text> : null}
+                    </View>
+                  ) : null}
+                </View>
               ) : null}
             </View>
-          ) : null}
-
-          <MapView
-            initialRegion={{
-              latitude: initialLocation?.latitude ?? initialCenter.latitude,
-              longitude: initialLocation?.longitude ?? initialCenter.longitude,
-              latitudeDelta: initialLocation ? 0.03 : 0.08,
-              longitudeDelta: initialLocation ? 0.03 : 0.08,
-            }}
-            onPress={(event) => choosePoint(event.nativeEvent.coordinate)}
-            ref={mapRef}
-            style={styles.map}
-          >
-            {point ? (
-              <Marker
-                coordinate={point}
-                draggable
-                onDragEnd={(event) => choosePoint(event.nativeEvent.coordinate)}
-                title={label || (kind === 'origin' ? 'Origem marcada' : 'Destino marcado')}
-              />
-            ) : null}
-          </MapView>
+            <Pressable accessibilityRole="button" accessibilityLabel="Usar minha localização" disabled={locating} onPress={() => void useCurrentLocation()} style={styles.locateButton}>
+              {locating ? <ActivityIndicator color="#7028E4" size="small" /> : <Text style={styles.locateText}>⌖</Text>}
+            </Pressable>
+          </View>
 
           <View style={styles.footer}>
-            <Text style={styles.label}>Nome do lugar marcado</Text>
-            <TextInput
-              accessibilityLabel="Nome do lugar marcado"
-              maxLength={160}
-              onChangeText={(value) => {
-                setLabel(value)
-                setError('')
-              }}
-              placeholder="Ex.: Parque da Jaqueira"
-              style={styles.nameInput}
-              value={label}
-            />
-            {point ? (
-              <Text style={styles.coordinates}>
-                {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}
-              </Text>
+            {savedLocations.length > 0 ? (
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="handled"
+                showsHorizontalScrollIndicator={false}
+                style={styles.savedLocations}
+              >
+                {savedLocations.map((location) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={location.id}
+                    onPress={() => {
+                      if (otherLocation?.latitude === location.latitude && otherLocation.longitude === location.longitude) {
+                        setError('Escolha um ponto diferente do outro lugar da rota.')
+                        return
+                      }
+                      Keyboard.dismiss()
+                      onSelect({
+                        label: location.label,
+                        latitude: location.latitude,
+                        longitude: location.longitude,
+                      })
+                    }}
+                    style={styles.savedLocation}
+                  >
+                    <Text style={styles.savedLocationText}>{location.name}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             ) : null}
-            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            <Text style={styles.stepLabel}>{kind === 'origin' ? 'LOCAL DE PARTIDA' : kind === 'destination' ? 'LOCAL DE DESTINO' : 'PARADA'}</Text>
+            <Text accessibilityLabel="Endereço selecionado" numberOfLines={1} style={styles.addressText}>{address || (point ? 'Local selecionado no mapa' : 'Escolha um local')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setNameMenuOpen((open) => !open)} style={styles.saveAsButton}>
+              <Text style={styles.saveAsLabel}>Salvar como...</Text>
+              <Text numberOfLines={1} style={styles.saveAsValue}>{nameChoice === 'home' ? 'Minha casa' : nameChoice === 'work' ? 'Trabalho' : nameChoice === 'custom' ? customName || 'Personalizado' : 'Nome do endereço'}　⌄</Text>
+            </Pressable>
+            {nameMenuOpen ? (
+              <View style={styles.nameOptions}>
+                {([
+                  ['address', 'Usar nome do endereço'],
+                  ['home', 'Minha casa'],
+                  ['work', 'Trabalho'],
+                  ['custom', 'Personalizado'],
+                ] as const).map(([choice, title]) => (
+                  <Pressable accessibilityRole="button" key={choice} onPress={() => {
+                    setNameChoice(choice)
+                    if (choice === 'address') setLabel(address || 'Local selecionado no mapa')
+                    setNameMenuOpen(false)
+                  }} style={styles.nameOption}>
+                    <Text style={styles.resultText}>{title}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {nameChoice === 'custom' ? <TextInput accessibilityLabel="Nome personalizado do local" maxLength={160} onChangeText={setCustomName} placeholder="Digite um nome" style={styles.nameInput} value={customName} /> : null}
+            {error && !results.length ? <Text accessibilityRole="alert" numberOfLines={1} style={styles.inlineMessage}>{error}</Text> : null}
             <Pressable accessibilityRole="button" onPress={confirm} style={styles.confirmButton}>
-              <Text style={styles.confirmText}>
-                {kind === 'origin' ? 'Usar esta origem' : 'Usar este destino'}
-              </Text>
+              <Text style={styles.confirmText}>Confirmar local</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -244,25 +337,36 @@ export function RealLocationPicker({ kind, initialCenter, initialLocation, other
 const styles = StyleSheet.create({
   safeArea: { backgroundColor: '#fffaf4', flex: 1 },
   container: { flex: 1 },
-  header: { alignItems: 'center', flexDirection: 'row', paddingHorizontal: 16, paddingTop: 8 },
-  closeButton: { minHeight: 48, justifyContent: 'center', paddingRight: 16 },
-  closeText: { color: '#7c3aed', fontSize: 16, fontWeight: '700' },
-  title: { color: '#241b35', fontSize: 22, fontWeight: '800' },
-  instruction: { color: '#665d70', fontSize: 14, lineHeight: 21, paddingHorizontal: 18, paddingVertical: 12 },
-  searchArea: { paddingHorizontal: 18, paddingBottom: 10 },
-  label: { color: '#241b35', fontSize: 14, fontWeight: '700', marginBottom: 7 },
-  searchRow: { flexDirection: 'row', gap: 8 },
-  searchInput: { backgroundColor: '#ffffff', borderColor: '#e5dcef', borderRadius: 10, borderWidth: 1, flex: 1, fontSize: 15, minHeight: 48, paddingHorizontal: 12 },
-  searchButton: { alignItems: 'center', backgroundColor: '#7c3aed', borderRadius: 10, justifyContent: 'center', minHeight: 48, paddingHorizontal: 14 },
-  searchButtonText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
-  results: { backgroundColor: '#ffffff', borderColor: '#e5dcef', borderRadius: 10, borderWidth: 1, maxHeight: 170, marginTop: 8 },
-  result: { borderBottomColor: '#eee8f7', borderBottomWidth: 1, minHeight: 48, justifyContent: 'center', padding: 12 },
+  mapContainer: { flex: 7, minHeight: 220, position: 'relative' },
+  map: { flex: 1 },
+  centerMarker: { alignItems: 'center', height: 36, justifyContent: 'center', left: '50%', marginLeft: -18, marginTop: -28, position: 'absolute', top: '50%', width: 36 },
+  markerDot: { backgroundColor: '#7028E4', borderColor: '#ffffff', borderRadius: 12, borderWidth: 3, elevation: 4, height: 24, shadowColor: '#251638', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 4, width: 24 },
+  destinationMarker: { backgroundColor: '#FF526D' },
+  searchOverlay: { alignItems: 'center', flexDirection: 'row', gap: 8, left: 14, position: 'absolute', right: 14, top: 12, zIndex: 2 },
+  backButton: { alignItems: 'center', backgroundColor: '#fffaf4', borderRadius: 16, elevation: 3, height: 48, justifyContent: 'center', width: 48 },
+  backText: { color: '#241b35', fontSize: 32, lineHeight: 36, marginTop: -4 },
+  searchBox: { backgroundColor: '#fffaf4', borderRadius: 16, elevation: 3, flex: 1, flexDirection: 'row', minHeight: 48, position: 'relative' },
+  searchInput: { color: '#241b35', flex: 1, fontSize: 15, minHeight: 48, paddingHorizontal: 14 },
+  searchButton: { alignItems: 'center', justifyContent: 'center', minWidth: 58, paddingHorizontal: 10 },
+  searchButtonText: { color: '#7028E4', fontSize: 13, fontWeight: '700' },
+  suggestions: { backgroundColor: '#fffaf4', borderRadius: 12, elevation: 5, left: 0, maxHeight: 220, position: 'absolute', right: 0, top: 54 },
+  suggestion: { justifyContent: 'center', minHeight: 48, paddingHorizontal: 14, paddingVertical: 8 },
   resultText: { color: '#241b35', fontSize: 14 },
-  map: { flex: 1, minHeight: 180 },
-  footer: { backgroundColor: '#fffaf4', padding: 18 },
-  nameInput: { backgroundColor: '#ffffff', borderColor: '#e5dcef', borderRadius: 10, borderWidth: 1, fontSize: 16, minHeight: 48, paddingHorizontal: 12 },
-  coordinates: { color: '#665d70', fontSize: 12, marginTop: 7 },
-  error: { color: '#b42318', fontSize: 13, lineHeight: 18, marginTop: 9 },
-  confirmButton: { alignItems: 'center', backgroundColor: '#7c3aed', borderRadius: 12, justifyContent: 'center', minHeight: 50, marginTop: 12 },
+  inlineMessage: { color: '#b42318', fontSize: 12, padding: 10 },
+  locateButton: { alignItems: 'center', backgroundColor: '#fffaf4', borderRadius: 24, bottom: 18, elevation: 3, height: 48, justifyContent: 'center', position: 'absolute', right: 16, width: 48 },
+  locateText: { color: '#7028E4', fontSize: 22 },
+  footer: { backgroundColor: '#fffaf4', flex: 3, justifyContent: 'center', minHeight: 190, paddingHorizontal: 20, paddingBottom: 12, paddingTop: 12 },
+  savedLocations: { flexGrow: 0, marginBottom: 6 },
+  savedLocation: { backgroundColor: '#f0eafa', borderRadius: 10, justifyContent: 'center', marginRight: 8, minHeight: 42, paddingHorizontal: 12 },
+  savedLocationText: { color: '#7028E4', fontSize: 13, fontWeight: '700' },
+  stepLabel: { color: '#8a8092', fontSize: 11, fontWeight: '700', letterSpacing: 0.7, marginBottom: 5 },
+  addressText: { color: '#241b35', fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  nameInput: { backgroundColor: '#ffffff', borderRadius: 10, fontSize: 15, minHeight: 42, paddingHorizontal: 12 },
+  saveAsButton: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', minHeight: 38 },
+  saveAsLabel: { color: '#665d70', fontSize: 13 },
+  saveAsValue: { color: '#7028E4', flexShrink: 1, fontSize: 13, fontWeight: '700', textAlign: 'right' },
+  nameOptions: { backgroundColor: '#ffffff', borderRadius: 10, marginBottom: 4 },
+  nameOption: { justifyContent: 'center', minHeight: 38, paddingHorizontal: 12 },
+  confirmButton: { alignItems: 'center', backgroundColor: '#7c3aed', borderRadius: 12, justifyContent: 'center', minHeight: 48, marginTop: 6 },
   confirmText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
 })

@@ -1,8 +1,11 @@
-const CACHE_NAME = 'cartopia-shell-v1'
+const CACHE_NAME = 'cartopia-shell-v2'
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
 ]
 
 self.addEventListener('install', (event) => {

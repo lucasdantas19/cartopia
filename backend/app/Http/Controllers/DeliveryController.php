@@ -8,8 +8,8 @@ use App\Http\Resources\DeliveryResource;
 use App\Services\AuthorizeDelivery;
 use App\Services\CreateDelivery;
 use App\Services\OpenDeliveryMessage;
-use App\Services\ResolveDeliveryChallenge;
 use App\Services\ResetDeliveryChallenge;
+use App\Services\ResolveDeliveryChallenge;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -128,6 +128,7 @@ class DeliveryController extends Controller
                     ...$resolveDeliveryChallenge->state($delivery),
                 ]]);
             }
+
             return response()->json([
                 'error' => [
                     'code' => $result['attempts_remaining'] === 0 ? 'DELIVERY_CHALLENGE_LOCKED' : 'DELIVERY_CHALLENGE_INCORRECT',

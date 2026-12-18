@@ -2,8 +2,8 @@
 
 use App\Models\Delivery;
 use App\Models\User;
-use App\Models\SavedLocation;
 use Carbon\CarbonImmutable;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 it('registers and authenticates a user without exposing the token hash', function () {
     $response = $this->postJson('/api/auth/register', [
@@ -99,6 +99,10 @@ it('shows deliveries addressed to the account in its received messages', functio
         'recipient_email' => 'RECIPIENT@example.com',
         'recipient_name' => $recipient->name,
     ]))->assertCreated();
+    Delivery::where('public_id', $created->json('data.public_id'))->update([
+        'starts_at' => CarbonImmutable::now()->subHour(),
+        'arrives_at' => CarbonImmutable::now()->subMinute(),
+    ]);
 
     $this->withToken($recipientToken)->getJson('/api/account/incoming-deliveries')
         ->assertOk()
@@ -107,6 +111,94 @@ it('shows deliveries addressed to the account in its received messages', functio
     $this->withToken($recipientToken)->getJson('/api/account/incoming-deliveries/'.$created->json('data.public_id').'/token')
         ->assertOk()
         ->assertJsonPath('data.role', 'recipient');
+});
+
+it('filters received correspondence by delivered state, opening, sender and inclusive arrival dates', function () {
+    $recipient = User::factory()->create(['email' => 'recipient@example.com']);
+    $sender = User::factory()->create();
+    $recipientToken = $this->postJson('/api/v1/auth/login', [
+        'email' => $recipient->email,
+        'password' => 'password',
+    ])->json('token');
+    $now = CarbonImmutable::parse('2026-11-28 12:00:00 UTC');
+    CarbonImmutable::setTestNow($now);
+
+    $createDelivery = function (string $senderName, CarbonImmutable $arrivesAt, ?CarbonImmutable $openedAt = null) use ($recipient, $sender): Delivery {
+        return Delivery::create([
+            ...deliveryPayload([
+                'sender_name' => $senderName,
+                'recipient_email' => $recipient->email,
+            ]),
+            'courier' => 'paper-swallow',
+            'user_id' => $sender->id,
+            'recipient_user_id' => $recipient->id,
+            'starts_at' => $arrivesAt->subHour(),
+            'arrives_at' => $arrivesAt,
+            'opened_at' => $openedAt,
+            'access_token_hash' => hash('sha256', $senderName.$arrivesAt->toISOString()),
+        ]);
+    };
+
+    $olderOpened = $createDelivery('Ana', $now->subDays(2), $now->subDay());
+    $newerUnopened = $createDelivery('Ana Clara', $now->subDay());
+    $createDelivery('Bia', $now->subHours(2)->addHours(4));
+
+    $this->withToken($recipientToken)
+        ->getJson('/api/v1/account/incoming-deliveries?opened=false&search=ana&received_from=2026-11-27T00%3A00%3A00.000Z&received_to=2026-11-28T12%3A00%3A00.000Z')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.public_id', $newerUnopened->public_id)
+        ->assertJsonMissingPath('data.0.message');
+
+    $this->withToken($recipientToken)
+        ->getJson('/api/v1/account/incoming-deliveries?opened=true')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.public_id', $olderOpened->public_id);
+
+    $this->withToken($recipientToken)
+        ->getJson('/api/v1/account/incoming-deliveries?received_from=2026-11-29T00%3A00%3A00.000Z')
+        ->assertUnprocessable();
+});
+
+it('counts delivered notifications and records sender confirmation views once', function () {
+    $sender = User::factory()->create();
+    $recipient = User::factory()->create();
+    $senderToken = $this->postJson('/api/auth/login', ['email' => $sender->email, 'password' => 'password'])->json('token');
+    $recipientToken = $this->postJson('/api/auth/login', ['email' => $recipient->email, 'password' => 'password'])->json('token');
+    $now = CarbonImmutable::parse('2026-11-28 12:00:00 UTC');
+    CarbonImmutable::setTestNow($now);
+
+    $delivered = Delivery::create([
+        ...deliveryPayload(['recipient_email' => $recipient->email]),
+        'courier' => 'paper-swallow',
+        'user_id' => $sender->id,
+        'recipient_user_id' => $recipient->id,
+        'starts_at' => $now->subHour(),
+        'arrives_at' => $now,
+        'access_token_hash' => hash('sha256', 'count-test'),
+    ]);
+    $inTransit = Delivery::create([
+        ...deliveryPayload(['recipient_email' => $recipient->email]),
+        'courier' => 'paper-swallow',
+        'user_id' => $sender->id,
+        'recipient_user_id' => $recipient->id,
+        'starts_at' => $now,
+        'arrives_at' => $now->addHour(),
+        'access_token_hash' => hash('sha256', 'transit-test'),
+    ]);
+
+    $this->withToken($recipientToken)->getJson('/api/v1/account/notification-counts')
+        ->assertOk()->assertJsonPath('data.incoming', 1)->assertJsonPath('data.sent', 0);
+    $this->withToken($senderToken)->getJson('/api/v1/account/notification-counts')
+        ->assertJsonPath('data.incoming', 0)->assertJsonPath('data.sent', 1);
+    $this->withToken($senderToken)->postJson('/api/v1/account/deliveries/'.$delivered->public_id.'/confirmation-viewed')->assertOk();
+    $this->withToken($senderToken)->postJson('/api/v1/account/deliveries/'.$delivered->public_id.'/confirmation-viewed')->assertOk();
+    $this->withToken($senderToken)->getJson('/api/v1/account/notification-counts')
+        ->assertJsonPath('data.sent', 0);
+    $this->withToken($recipientToken)->postJson('/api/v1/account/deliveries/'.$delivered->public_id.'/confirmation-viewed')->assertNotFound();
+    $this->withToken($senderToken)->postJson('/api/v1/account/deliveries/'.$inTransit->public_id.'/confirmation-viewed')->assertOk();
+    $this->withToken($senderToken)->getJson('/api/v1/account/notification-counts')->assertJsonPath('data.sent', 0);
 });
 
 it('returns a sender token only to the owner of a sent delivery', function () {
@@ -137,9 +229,45 @@ it('keeps account data private and allows anonymous deliveries', function () {
     $anonymous = $this->withHeaders(['Authorization' => ''])->postJson('/api/deliveries', deliveryPayload())->assertCreated();
     expect(Delivery::where('public_id', $anonymous->json('data.public_id'))->firstOrFail()->user_id)->toBeNull();
 
-    $this->withToken($token)->postJson('/api/deliveries', deliveryPayload(['recipient_name' => 'Pessoa autenticada']))->assertCreated();
+    $created = $this->withToken($token)->postJson('/api/deliveries', deliveryPayload(['recipient_name' => 'Pessoa autenticada']))->assertCreated();
+    Delivery::where('public_id', $created->json('data.public_id'))->update(['opened_at' => now('UTC')]);
     expect(Delivery::where('user_id', $user->id)->count())->toBe(1);
-    $this->withToken($token)->getJson('/api/account/deliveries')->assertJsonCount(1, 'data');
+    $this->withToken($token)->getJson('/api/account/deliveries')
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.opened_at', fn ($value) => is_string($value));
+});
+
+it('filters sent account deliveries by recipient and delivery status', function () {
+    $user = User::factory()->create();
+    $token = $this->postJson('/api/auth/login', [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->json('token');
+
+    $arrived = $this->withToken($token)->postJson('/api/deliveries', deliveryPayload([
+        'recipient_name' => 'Mariana',
+        'duration_minutes' => 1,
+    ]))->assertCreated();
+    Delivery::where('public_id', $arrived->json('data.public_id'))->update([
+        'starts_at' => now('UTC')->subMinutes(2),
+        'arrives_at' => now('UTC')->subMinute(),
+    ]);
+
+    $this->withToken($token)->postJson('/api/deliveries', deliveryPayload([
+        'recipient_name' => 'Gabriel',
+        'duration_minutes' => 60,
+    ]))->assertCreated();
+
+    $this->withToken($token)->getJson('/api/account/deliveries?search=mariana&status=delivered')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.recipient_name', 'Mariana')
+        ->assertJsonPath('data.0.status', 'DELIVERED');
+
+    $this->withToken($token)->getJson('/api/account/deliveries?status=journey')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.recipient_name', 'Gabriel');
 });
 
 it('rejects an expired account token when creating a delivery', function () {
@@ -154,8 +282,8 @@ it('rejects an expired account token when creating a delivery', function () {
     expect(Delivery::count())->toBe(0);
 });
 
-it('shows only the five newest active deliveries associated with the account on the map', function () {
-    $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+it('shows the five closest active arrivals associated with the account on the map', function () {
+    $this->withoutMiddleware(ThrottleRequests::class);
     $user = User::factory()->create(['email' => 'ana@example.com']);
     $other = User::factory()->create();
     $token = $this->postJson('/api/v1/auth/login', [
@@ -171,7 +299,7 @@ it('shows only the five newest active deliveries associated with the account on 
         $id = $created->json('data.public_id');
         Delivery::where('public_id', $id)->update([
             'starts_at' => $now->subMinutes(5),
-            'arrives_at' => $now->addMinutes(30),
+            'arrives_at' => $now->addMinutes(10 + $index),
             'created_at' => $now->addSeconds($index),
         ]);
         $ids[] = $id;
@@ -186,7 +314,7 @@ it('shows only the five newest active deliveries associated with the account on 
     $this->getJson('/api/v1/account/active-map-deliveries')->assertUnauthorized();
     $response = $this->withToken($token)->getJson('/api/v1/account/active-map-deliveries')
         ->assertOk()->assertJsonCount(5, 'data');
-    expect(array_column($response->json('data'), 'public_id'))->toBe(array_reverse(array_slice($ids, 2)));
+    expect(array_column($response->json('data'), 'public_id'))->toBe(array_slice($ids, 0, 5));
     expect($response->json('data.0.status'))->toBe('IN_TRANSIT');
     expect($response->json('data.0'))->toHaveKeys(['origin_location', 'destination_location', 'starts_at', 'arrives_at', 'courier']);
     $otherToken = $this->postJson('/api/v1/auth/login', [
@@ -359,6 +487,10 @@ it('shows deliveries addressed to a registered recipient in their account', func
     $this->postJson('/api/deliveries', deliveryPayload([
         'recipient_name' => 'Ana', 'recipient_email' => 'ANA@example.com',
     ]))->assertCreated();
+    Delivery::query()->update([
+        'starts_at' => CarbonImmutable::now()->subHour(),
+        'arrives_at' => CarbonImmutable::now()->subMinute(),
+    ]);
 
     $this->withToken($recipientToken)->getJson('/api/account/incoming-deliveries')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.recipient_name', 'Ana');
@@ -412,4 +544,23 @@ it('gives a matching account the recipient role when sending to their own email'
         ->assertOk()->assertJsonPath('data.access_role', 'sender');
     $this->withToken($token)->getJson('/api/v1/deliveries/'.$created->json('data.public_id').'/recipient-share-link')
         ->assertOk();
+});
+
+it('updates only the authenticated account profile name', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $token = $this->postJson('/api/auth/login', [
+        'email' => $user->email, 'password' => 'password',
+    ])->json('token');
+
+    $this->patchJson('/api/account/profile', ['name' => 'Visitante'])->assertUnauthorized();
+    $this->withToken($token)->patchJson('/api/account/profile', ['name' => ''])
+        ->assertUnprocessable()->assertJsonValidationErrors('name');
+    $this->withToken($token)->patchJson('/api/account/profile', [
+        'name' => 'Ana Cartopia', 'email' => $other->email,
+    ])->assertOk()->assertJsonPath('data.name', 'Ana Cartopia')
+        ->assertJsonPath('data.email', $user->email);
+
+    expect($user->fresh()->name)->toBe('Ana Cartopia')
+        ->and($other->fresh()->name)->toBe($other->name);
 });

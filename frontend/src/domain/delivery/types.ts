@@ -59,6 +59,7 @@ export interface Delivery {
   route_visibility: RouteVisibility
   hidden_steps_count: number
   next_step_arrives_at?: string | null
+  destination_revealed?: boolean
   current_step: number | null
   courier: string
   starts_at: string

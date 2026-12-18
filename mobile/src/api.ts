@@ -128,20 +128,70 @@ export function openDeliveryMessage(publicId: string, token: string, fromAccount
   })
 }
 
+export function updateProfileName(name: string, token: string) {
+  return request<{ data: User }>('/account/profile', {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  }, token, true)
+}
+
 export function logout(token: string) {
   return request('/auth/logout', { method: 'POST' }, token)
 }
 
-export function fetchAccountDeliveries(token: string, page = 1) {
-  return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(`/account/deliveries?page=${page}&per_page=5`, {}, token, true)
+export type SentDeliveryFilters = {
+  search?: string
+  status?: 'journey' | 'delivered'
+  sentFrom?: string
+  sentTo?: string
+}
+
+export function fetchAccountDeliveries(token: string, page = 1, perPage = 5, filters: SentDeliveryFilters = {}) {
+  const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  if (filters.search) params.set('search', filters.search)
+  if (filters.status) params.set('status', filters.status)
+  if (filters.sentFrom) params.set('sent_from', filters.sentFrom)
+  if (filters.sentTo) params.set('sent_to', filters.sentTo)
+  return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(`/account/deliveries?${params.toString()}`, {}, token, true)
+}
+
+export function fetchNotificationCounts(token: string) {
+  return request<{ data: { incoming: number; sent: number } }>('/account/notification-counts', {}, token, true)
+}
+
+export function markDeliveryConfirmationViewed(publicId: string, token: string) {
+  return request(`/account/deliveries/${encodeURIComponent(publicId)}/confirmation-viewed`, { method: 'POST' }, token, true)
 }
 
 export function fetchActiveMapDeliveries(token: string) {
   return request<{ data: ActiveMapDelivery[] }>('/account/active-map-deliveries', {}, token, true)
 }
 
-export function fetchIncomingDeliveries(token: string, page = 1) {
-  return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(`/account/incoming-deliveries?page=${page}&per_page=5`, {}, token, true)
+export type IncomingDeliveryFilters = {
+  search?: string
+  receivedFrom?: string | null
+  receivedTo?: string | null
+}
+
+export function fetchIncomingDeliveries(
+  token: string,
+  page = 1,
+  perPage = 5,
+  opened?: boolean,
+  filters: IncomingDeliveryFilters = {},
+) {
+  const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  if (opened !== undefined) params.set('opened', String(opened))
+  if (filters.search) params.set('search', filters.search)
+  if (filters.receivedFrom) params.set('received_from', filters.receivedFrom)
+  if (filters.receivedTo) params.set('received_to', filters.receivedTo)
+
+  return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(
+    `/account/incoming-deliveries?${params.toString()}`,
+    {},
+    token,
+    true,
+  )
 }
 
 export function fetchIncomingDeliveryToken(publicId: string, token: string) {

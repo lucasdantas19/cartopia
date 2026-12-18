@@ -1,4 +1,4 @@
-import { colors } from '../src/theme'
+import { colors, fontFamilies, radii, spacing } from '../src/theme'
 import { useCallback, useState } from 'react'
 import { Link, useFocusEffect } from 'expo-router'
 import { Alert, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -88,7 +88,7 @@ export default function RecipientsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Link href="/(tabs)/account" style={styles.back}>← Conta</Link>
+        <Link href="/account" style={styles.back}>← Perfil</Link>
         <Text style={styles.eyebrow}>PREFERÊNCIAS</Text>
         <Text style={styles.title}>Destinatários</Text>
         <Text style={styles.description}>Salve pessoas para preencher novas entregas mais rapidamente.</Text>
@@ -153,23 +153,23 @@ export default function RecipientsScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { backgroundColor: colors.background, flex: 1 },
-  container: { flexGrow: 1, padding: 24, paddingBottom: 40 },
-  back: { color: colors.primary, fontSize: 15, fontWeight: '800', marginBottom: 28 },
-  eyebrow: { color: colors.primary, fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
-  title: { color: colors.ink, fontSize: 32, fontWeight: '800' },
-  description: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  formCard: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 18, borderWidth: 1, marginTop: 24, padding: 18 },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', marginBottom: 12 },
-  input: { borderColor: colors.line, borderRadius: 10, borderWidth: 1, fontSize: 16, marginTop: 10, minHeight: 48, paddingHorizontal: 12 },
-  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: 12, justifyContent: 'center', minHeight: 48, marginTop: 12 },
-  primaryText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  search: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 10, borderWidth: 1, fontSize: 16, marginTop: 20, minHeight: 48, paddingHorizontal: 12 },
-  error: { color: '#b42318', fontSize: 14, lineHeight: 20, marginTop: 16 },
+  container: { flexGrow: 1, padding: spacing.xl, paddingBottom: 40 },
+  back: { color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 14, marginBottom: 24, minHeight: 44, textAlignVertical: 'center' },
+  eyebrow: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 11, letterSpacing: 1.4, marginBottom: 8 },
+  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 36 },
+  description: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginTop: 6 },
+  formCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 20, padding: spacing.lg },
+  sectionTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 17, marginBottom: 12 },
+  input: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginTop: 10, minHeight: 48, paddingHorizontal: 12 },
+  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radii.md, justifyContent: 'center', minHeight: 48, marginTop: 12 },
+  primaryText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
+  search: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginTop: 20, minHeight: 48, paddingHorizontal: 12 },
+  error: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 13, lineHeight: 19, marginTop: 16 },
   loading: { marginVertical: 28 },
   empty: { color: colors.muted, marginTop: 24 },
-  card: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 16, borderWidth: 1, marginTop: 12, padding: 16 },
-  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  cardSub: { color: colors.muted, fontSize: 14, marginTop: 5 },
+  card: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 12, padding: 16 },
+  cardTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 16 },
+  cardSub: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 13, marginTop: 5 },
   removeButton: { alignSelf: 'flex-start', justifyContent: 'center', marginTop: 12, minHeight: 40 },
   actions: { flexDirection: 'row', gap: 18 },
   actionText: { color: colors.primary, fontSize: 14, fontWeight: '700' },

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createDelivery, fetchRecipientDeliveryOptions, fetchSavedItems, getAuthToken, saveLocation, saveRecipient, type RecipientDeliveryOptions, type SavedLocation, type SavedRecipient } from '../services/api'
+import { ApiError, createDelivery, fetchRecipientDeliveryOptions, fetchSavedItems, getAuthToken, saveLocation, saveRecipient } from '../services/api'
+import type { RecipientDeliveryOptions, SavedLocation, SavedRecipient } from '../domain/account/types'
 import { createShareUrl } from '../services/accessToken'
 import { copyText } from '../utils/clipboard'
 import { CreateDeliveryForm } from '../components/delivery/CreateDeliveryForm'
@@ -8,6 +9,7 @@ import { DeliverySummary } from '../components/delivery/DeliverySummary'
 import { DeliveryCreationSuccess } from '../components/delivery/DeliveryCreationSuccess'
 import { Shell } from '../components/layout/Shell'
 import type { AccessRole, CreateDeliveryInput, CreateDeliveryStep, DeliveryMode, DestinationSource, UnlockType } from '../domain/delivery/types'
+import { guidedStepForErrors, restoreGuidedStep, restoreLegacyGuidedStep, restoreVersionTwoGuidedStep } from '../utils/guidedCreation'
 
 interface CreatePageProps {
   onTrack: (publicId: string, token: string, role?: AccessRole) => void
@@ -60,10 +62,14 @@ const initialForm: CreateDeliveryInput = {
 }
 
 const draftStorageKey = 'cartopia.delivery_draft'
+type CreationMode = 'classic' | 'guided'
 
 interface DeliveryDraft {
   form: CreateDeliveryInput
   adventureEnabled: boolean
+  creationMode?: CreationMode
+  guidedStep?: number
+  guidedVersion?: number
 }
 
 function readDeliveryDraft(): DeliveryDraft | null {
@@ -90,6 +96,12 @@ function readDeliveryDraft(): DeliveryDraft | null {
     return {
       form: { ...initialForm, ...draftForm, steps: Array.isArray(draftForm.steps) ? draftForm.steps : [] },
       adventureEnabled: value.adventureEnabled === true,
+      creationMode: value.creationMode === 'guided' ? 'guided' : 'classic',
+      guidedStep: value.guidedVersion === 3
+        ? restoreGuidedStep(value.guidedStep)
+        : value.guidedVersion === 2
+          ? restoreVersionTwoGuidedStep(value.guidedStep)
+          : restoreLegacyGuidedStep(value.guidedStep),
     }
   } catch {
     return null
@@ -121,7 +133,11 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [submitting, setSubmitting] = useState(false)
   const [adventureEnabled, setAdventureEnabled] = useState(() => readDeliveryDraft()?.adventureEnabled ?? false)
-  const [showSummary, setShowSummary] = useState(true)
+  const [creationMode, setCreationMode] = useState<CreationMode>(() => readDeliveryDraft()?.creationMode ?? 'guided')
+  const [guidedStep, setGuidedStep] = useState(() => readDeliveryDraft()?.guidedStep ?? 0)
+  const [showSummary, setShowSummary] = useState(() => (
+    typeof window === 'undefined' || !window.matchMedia('(max-width: 800px)').matches
+  ))
   const [created, setCreated] = useState<CreatedDelivery | null>(readCreatedDelivery)
   const [copied, setCopied] = useState<AccessRole | null>(null)
   const [copyError, setCopyError] = useState<AccessRole | null>(null)
@@ -132,6 +148,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   const [saveNewRecipient, setSaveNewRecipient] = useState(false)
   const [saveNewOrigin, setSaveNewOrigin] = useState(false)
   const [saveNewDestination, setSaveNewDestination] = useState(false)
+  const submissionLock = useRef(false)
 
   useEffect(() => {
     if (!getAuthToken()) return
@@ -143,7 +160,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
         updateEndpoint('origin', defaultLocation)
       }
     }).catch(() => undefined)
-  }, [draftRecovered])
+  }, [draftRecovered, form.origin_location])
 
   useEffect(() => {
     if (created) {
@@ -159,8 +176,26 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
       return
     }
 
-    window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, adventureEnabled } satisfies DeliveryDraft))
-  }, [created, form, adventureEnabled])
+    window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, adventureEnabled, creationMode, guidedStep, guidedVersion: 3 } satisfies DeliveryDraft))
+  }, [created, form, adventureEnabled, creationMode, guidedStep])
+
+  useEffect(() => {
+    const email = form.recipient_email?.trim()
+    const needsRouteOptions = creationMode === 'guided'
+      ? guidedStep === 3
+      : form.destination_source !== 'specific'
+
+    if (!needsRouteOptions || form.delivery_mode !== 'real' || !email || !getAuthToken()) return
+
+    let cancelled = false
+    void fetchRecipientDeliveryOptions(email).then(({ data }) => {
+      if (!cancelled) setRecipientOptions(data)
+    }).catch(() => {
+      if (!cancelled) setRecipientOptions(null)
+    })
+
+    return () => { cancelled = true }
+  }, [creationMode, guidedStep, form.recipient_email, form.delivery_mode, form.destination_source])
 
   function updateField(field: keyof CreateDeliveryInput, value: string | number) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -169,12 +204,30 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
 
   function clearDraft() {
     window.sessionStorage.removeItem(draftStorageKey)
-    setForm(initialForm)
+    setForm({
+      ...initialForm,
+      arrival_at: toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)),
+    })
     setAdventureEnabled(false)
+    setCreationMode('guided')
+    setGuidedStep(0)
     setRecipientOptions(null)
     setFieldErrors({})
     setError('')
     setDraftRecovered(false)
+    setSaveNewRecipient(false)
+    setSaveNewOrigin(false)
+    setSaveNewDestination(false)
+    setShowSummary(true)
+  }
+
+  function createAnother() {
+    clearDraft()
+    window.sessionStorage.removeItem(createdDeliveryStorageKey)
+    setCreated(null)
+    setCopied(null)
+    setCopyError(null)
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
   function updateStep(index: number, field: 'title' | 'description' | 'arrival_at', value: string) {
@@ -203,6 +256,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
     setForm((current) => ({
       ...current,
       delivery_mode: mode,
+      ...(mode === 'playful' ? { destination_source: 'specific' as const } : {}),
     }))
     if (mode === 'playful') setRecipientOptions(null)
     setFieldErrors((current) => ({ ...current, origin: [], destination: [], delivery_mode: [] }))
@@ -262,21 +316,36 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setFieldErrors({})
+    event.preventDefault()
+    if (submissionLock.current) return
+    submissionLock.current = true
+    setError(''); setFieldErrors({})
+    if (creationMode === 'guided' && (!form.recipient_name.trim() || !form.message.trim())) {
+      setGuidedStep(0)
+      setError('Preencha o destinatário e a mensagem antes de enviar.')
+      setFieldErrors({
+        ...(!form.recipient_name.trim() ? { recipient_name: ['Informe o nome do destinatário.'] } : {}),
+        ...(!form.message.trim() ? { message: ['Escreva uma mensagem antes de continuar.'] } : {}),
+      })
+      submissionLock.current = false
+      return
+    }
     if (form.delivery_mode === 'playful') {
-      if (!form.origin.trim() || !form.destination.trim()) { setError('Informe a origem e o destino lúdicos para continuar.'); return }
-      if (form.origin.trim() === form.destination.trim()) { setError('Escolha nomes diferentes para a partida e o destino.'); return }
+      if (!form.origin.trim() || !form.destination.trim()) { if (creationMode === 'guided') setGuidedStep(3); setError('Informe a origem e o destino lúdicos para continuar.'); submissionLock.current = false; return }
+      if (form.origin.trim() === form.destination.trim()) { if (creationMode === 'guided') setGuidedStep(3); setError('Escolha nomes diferentes para a partida e o destino.'); submissionLock.current = false; return }
     } else {
-      if (!form.origin_location || (form.destination_source === 'specific' && !form.destination_location)) { setError('Escolha a origem e o destino da entrega para continuar.'); return }
-      if (form.destination_source === 'specific' && form.origin_location && form.destination_location && form.origin_location.latitude === form.destination_location.latitude && form.origin_location.longitude === form.destination_location.longitude) { setError('Escolha localidades diferentes para a partida e o destino.'); return }
+      if (!form.origin_location || (form.destination_source === 'specific' && !form.destination_location)) { if (creationMode === 'guided') setGuidedStep(3); setError('Escolha a origem e o destino da entrega para continuar.'); submissionLock.current = false; return }
+      if (form.destination_source === 'specific' && form.origin_location && form.destination_location && form.origin_location.latitude === form.destination_location.latitude && form.origin_location.longitude === form.destination_location.longitude) { if (creationMode === 'guided') setGuidedStep(3); setError('Escolha localidades diferentes para a partida e o destino.'); submissionLock.current = false; return }
     }
     const arrivalAt = new Date(form.arrival_at ?? '')
     if (!form.arrival_at || Number.isNaN(arrivalAt.getTime()) || arrivalAt.getTime() <= Date.now()) {
+      if (creationMode === 'guided') setGuidedStep(4)
       setError('Escolha uma data e hora futuras para a chegada da entrega.')
       setFieldErrors({ arrival_at: ['A chegada deve acontecer no futuro.'] })
+      submissionLock.current = false
       return
     }
-    if (adventureEnabled && !form.steps?.length) { setError('Adicione pelo menos uma parada para criar uma aventura.'); return }
+    if (adventureEnabled && !form.steps?.length) { if (creationMode === 'guided') setGuidedStep(4); setError('Adicione pelo menos uma parada para criar uma aventura.'); submissionLock.current = false; return }
     setSubmitting(true)
     try {
       const { steps: _steps, legs: _legs, ...directForm } = form
@@ -322,9 +391,15 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
       const recipientToken = response.recipient_access_token ?? response.access_token
       setCreated({ publicId: response.data.public_id, recipientUrl: createShareUrl(window.location.origin, response.data.public_id, recipientToken), senderUrl: createShareUrl(window.location.origin, response.data.public_id, response.sender_access_token, 'sender'), recipientToken, senderToken: response.sender_access_token })
     } catch (caught) {
-      if (caught instanceof ApiError) { setError(caught.status === 429 ? 'Muitas tentativas. Aguarde um pouco e tente criar a entrega novamente.' : caught.message); setFieldErrors(caught.fields ?? {}) }
+      if (caught instanceof ApiError) {
+        setError(caught.status === 429 ? 'Muitas tentativas. Aguarde um pouco e tente criar a entrega novamente.' : caught.message)
+        setFieldErrors(caught.fields ?? {})
+        if (creationMode === 'guided' && caught.fields) {
+          setGuidedStep(guidedStepForErrors(caught.fields))
+        }
+      }
       else setError('Não foi possível criar a entrega. Verifique sua conexão e tente novamente.')
-    } finally { setSubmitting(false) }
+    } finally { setSubmitting(false); submissionLock.current = false }
   }
 
   async function copyLink(url: string, role: AccessRole) {
@@ -342,15 +417,15 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           copyError={copyError}
           onCopy={copyLink}
           onTrack={onTrack}
-          onCreateAnother={() => setCreated(null)}
+          onCreateAnother={createAnother}
         />
       </Shell>
     )
   }
 
   return (
-    <Shell onHome={onHome} onPrivacy={onPrivacy} onAccount={onAccount}>
-      <section className="intro create-intro">
+    <Shell eyebrow="Nova carta" onHome={onHome} onPrivacy={onPrivacy} onAccount={onAccount}>
+      <section className={`intro create-intro ${creationMode === 'guided' ? 'guided-intro' : ''}`}>
         {draftRecovered && (
           <div className="draft-restored" role="status">
             <span>Rascunho recuperado desta sessão.</span>
@@ -358,26 +433,40 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           </div>
         )}
         <div className="intro-copy">
-          <h1>Toda mensagem tem um destino.<br /><em>Algumas merecem uma aventura.</em></h1>
-          <p className="lead">Prepare uma mensagem, escolha o caminho e acompanhe a surpresa até chegar a quem importa.</p>
-        </div>
-        <div className="hero-route" aria-hidden="true">
-          <div className="hero-route-stamp">CP · 01</div>
-          <div className="hero-route-map">
-            <span className="hero-route-start" />
-            <span className="hero-route-path">· · · · · · ·</span>
-            <span className="hero-route-end">✦</span>
-          </div>
-          <div className="hero-route-labels">
-            <span>uma lembrança</span>
-            <span>alguém especial</span>
-          </div>
-          <p>toda carta começa<br />com um destino</p>
+          <h1>Prepare sua carta</h1>
+          {creationMode === 'classic' && (
+            <p className="lead">Escreva a mensagem, escolha o percurso e prepare a surpresa.</p>
+          )}
         </div>
       </section>
-      <div className={`create-layout ${showSummary ? '' : 'summary-hidden'}`}>
+      <div className="creation-view-switch">
+        <span>{creationMode === 'guided' ? 'Criação por etapas' : 'Formulário completo'}</span>
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => setCreationMode(creationMode === 'guided' ? 'classic' : 'guided')}
+        >
+          {creationMode === 'guided' ? 'Usar formulário completo' : 'Usar criação por etapas'}
+        </button>
+      </div>
+      <div className={`create-layout ${creationMode === 'guided' ? 'guided-layout' : ''} ${showSummary ? '' : 'summary-hidden'}`}>
+        <aside className={`create-sidebar ${showSummary ? '' : 'collapsed'}`}>
+          <button type="button" className="summary-toggle" aria-controls="creation-summary" onClick={() => setShowSummary((visible) => !visible)} aria-expanded={showSummary}>
+            {showSummary ? 'Resumo da carta −' : 'Resumo da carta +'}
+          </button>
+          <div id="creation-summary" hidden={!showSummary}>
+            {showSummary && <DeliverySummary form={{ ...form, steps: adventureEnabled ? form.steps : [] }} adventureEnabled={adventureEnabled} />}
+          </div>
+        </aside>
         <CreateDeliveryForm
           form={form}
+          creationMode={creationMode}
+          guidedStep={guidedStep}
+          onGuidedStepChange={(step) => {
+            setError('')
+            setFieldErrors({})
+            setGuidedStep(step)
+          }}
           adventureEnabled={adventureEnabled}
           error={error}
           fieldErrors={fieldErrors}
@@ -396,7 +485,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           savedLocations={savedLocations}
           savedRecipients={savedRecipients}
           recipientOptions={recipientOptions}
-          onCheckRecipientOptions={() => void checkRecipientOptions()}
+          onCheckRecipientOptions={(email) => void checkRecipientOptions(email)}
           onDestinationSourceChange={updateDestinationSource}
           canSaveNewItems={Boolean(getAuthToken())}
           saveNewRecipient={saveNewRecipient}
@@ -406,12 +495,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           saveNewDestination={saveNewDestination}
           onSaveNewDestinationChange={setSaveNewDestination}
         />
-        <aside className={`create-sidebar ${showSummary ? '' : 'collapsed'}`}>
-          <button type="button" className="summary-toggle" onClick={() => setShowSummary((visible) => !visible)} aria-expanded={showSummary}>
-            {showSummary ? 'Ocultar resumo −' : 'Mostrar resumo +'}
-          </button>
-          {showSummary && <DeliverySummary form={{ ...form, steps: adventureEnabled ? form.steps : [] }} adventureEnabled={adventureEnabled} />}
-        </aside>
+
       </div>
     </Shell>
   )

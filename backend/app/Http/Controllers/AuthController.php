@@ -42,6 +42,7 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $request->user()->forceFill(['api_token_hash' => null])->save();
+
         return response()->json(['data' => ['logged_out' => true]]);
     }
 

@@ -1,0 +1,39 @@
+# Cartopia Mobile V2 — inventário de telas
+
+Este inventário mapeia a intenção visual para o estado atual do app e para suporte funcional identificado. Rotas são Expo Router em `mobile/app/`. “Rota existente” pode compor mais de um estado/tela. Propostas que não têm suporte real devem permanecer fora do comportamento implementado.
+
+| Tela/estado no design | Referência local | Rota atual | Componente/serviço atual | Funcionalidade e estado atual | Suporte / observações |
+|---|---|---|---|---|---|
+| Home | `01-home.html` | `/(tabs)/index` | `HomeScreen`, `CartopiaHeader`, `HomeShortcutIcon`, `homeJourneys`, `recentDeliveries` | Atalhos, recentes locais para visitante, dados de conta e jornadas | Suportado; conservar variante visitante/autenticado, erros e vazio |
+| Caixa postal: lista, busca, filtro e vazios | `02-caixa-postal.html` | `/(tabs)/received` → `mailbox.tsx` | `MailboxScreen`, `mailboxFilters`, `fetchIncomingDeliveries` | Recebidas autenticadas, paginação, busca, aberta/não aberta e período | Suportado pela API v1; lista contém somente cartas chegadas e não inclui `unlock_type`; login necessário |
+| Envelope fechado e detalhe da correspondência | `03-correspondencia.html`, `08-fluxo-complementares.html` | `/correspondence/[publicId]`, `/d/[publicId]` | `correspondence/[publicId].tsx`, `fetchDelivery`, `openDeliveryMessage` | Exibe metadados autorizados, estado de proteção, animação e leitura após confirmação do servidor | Suportado; visitar/voltar do envelope não marca abertura; senha/forca usa o acompanhamento existente |
+| Carta entregue, confirmação de abertura e contadores | `03-correspondencia.html`, `04-envios-jornada.html`, `08-fluxo-complementares.html` | `/correspondence/[publicId]`, `/track`, `/(tabs)/sent` | `DeliveryController`, `markDeliveryConfirmationViewed`, notification counts | Status de chegada, conteúdo autorizado e confirmação visualizada | Suportado; preservar o instante atual da confirmação e contadores |
+| Envios e estados vazio/em trânsito/entregue | `04-envios-jornada.html` | `/(tabs)/sent` → `journeys.tsx` | `JourneysScreen`, `fetchAccountDeliveries` | Histórico de conta, filtros/estados e acesso a acompanhamento | Suportado para conta; visitantes veem recentes locais na Home |
+| Acompanhamento e jornada | `04-envios-jornada.html`, `08-fluxo-complementares.html` | `/track` | `DeliveryJourneyMap`, `trackingDisplay`, `fetchDelivery` | Progresso temporal, chegada estimada e parada/jornada | Suportado; mapa ilustrativo, não GPS |
+| Criação: destinatário e destinatários salvos | `05-nova-carta-v2.1.html` | `/create`, `/recipients` | `createDeliveryForm`, `fetchSavedRecipients`, `deliveryDraftStore` | Nome necessário, e-mail opcional, seleção/gestão de contatos da conta | Criação e contatos suportados; sem conta/associação também permitido; sem convite automático |
+| Criação: mensagem | `05-nova-carta-v2.1.html` | `/create` | `create.tsx`, `deliveryDraftStore`, `createDeliveryForm` | Composição, validação, rascunho local | Suportado; rascunho não sincroniza entre dispositivos |
+| Escolha do entregador | `05-nova-carta-v2.1.html` | `/create` | formulário de criação; `mobile/assets/couriers/*` | Seleção de entregador para payload | Três entregadores suportados; usar assets oficiais |
+| Origem, destino e locais reais | `05-nova-carta-v2.2.html`, `05-destino-v2.2.1.html` | `/create`, `/locations` | `RealLocationPicker`, `RealLocationPicker.native`, `fetchSavedLocations` | Busca/mapa, nome/localização, locais salvos | Suportado; coordenadas privadas não devem aparecer em UI de escolha |
+| Locais lúdicos, duração e entrega direta | `05-nova-carta-v2.2.html` | `/create` | formulário de criação, `createDeliveryForm` | Configuração de jornada e duração | Confirmar valores com enum/tipos já aceitos; não ampliar API por mockup |
+| Aventuras com paradas | `05-nova-carta-v2.2.html` | `/create`, `/track` | payload de entrega e `PlayfulJourney` | Jornada com narrativa/paradas | Suportar apenas o que tipos e backend existentes aceitam |
+| Desbloqueio sem bloqueio/senha/forca | `05-nova-carta-v2.3.html`, `08-fluxo-complementares.html` | `/create`, `/correspondence/[publicId]` | `HangmanLock`, `passwordRequirements`, `DeliveryController` | Configuração, desafio, tentativas e liberação da mensagem | Senha e hangman suportados; estado fica protegido pela API |
+| Revisão, envio e compartilhamento | `05-nova-carta-v2.3.html` | `/create` | `createDelivery`, `deepLinks`, `expo-clipboard` | Envio e links separados remetente/destinatário | Suportado sem login; manter papéis e sem duplicar ação de envio |
+| Jornada em andamento / narrativa | `08-fluxo-complementares.html` | `/track`, `/simultaneous` | `PlayfulJourney`, `SimultaneousDeliveryMap` | Visualização de percurso e estados | Suportado parcialmente por status e configuração atuais; não implica GPS |
+| Mapa geral e vazio | `06-mapa.html` | `/(tabs)/map` → `simultaneous.tsx` | `fetchActiveMapDeliveries`, `SimultaneousDeliveryMap` | Mapa/visão de entregas ativas associadas | Suportado para conta e dados ativos; sem movimento físico real |
+| Perfil/conta | `07-perfil-configuracoes.html` | `/(tabs)/account` | `account.tsx`, `SessionContext` | Sessão, dados básicos exibidos, logout | Ler dados da sessão suportado; edição de perfil sem rota identificada |
+| Endereços salvos | `07-perfil-configuracoes.html` | `/locations` | `locations.tsx`, `fetchSavedLocations`, `saveLocation` | Lista/criação/edição/exclusão e padrão | Suportado por API; tratar privacidade e autorização |
+| Destinatários salvos | `07-perfil-configuracoes.html` | `/recipients` | `recipients.tsx`, `fetchSavedRecipients`, `saveRecipient` | Lista, pesquisa, criação/edição/exclusão | Suportado por API; e-mail opcional |
+| Preferências de recebimento/destino por contato | `07-perfil-configuracoes.html` | `/(tabs)/account` (extensão de UI) | `fetchDeliverySettings`, `fetchRecipientDeliveryOptions`; APIs de preferences | Configuração de entrega por contato e permissão de recebimento | Há endpoints; confirmar modelo e estados exatos antes de mapear cada controle |
+| Configurações de aparência | `07-perfil-configuracoes.html` | `/(tabs)/account` (proposto) | `theme.ts` | Mockup exibe aparência | Sem suporte de tema persistido identificado; primeiro release implementa apenas tema vibrante |
+| Autenticação, visitante e cadastro | `08-fluxo-complementares.html` | `/auth` | `SessionContext`, `login`, `register`, `SecureStore` | Login/cadastro opcionais e sessão local segura | Suportado; não exigir para criar ou abrir por link |
+| Recuperação de acesso | `08-fluxo-complementares.html` | `/auth` (rota atual compartilhada) | `auth.tsx` | Mockup ilustra recuperação | API não declara recuperação/redefinição; roadmap, sem ação funcional nesta atualização |
+| Rascunho recuperado/descartado | `08-fluxo-complementares.html` | `/create` | `deliveryDraftStore`, `deliveryDraft` | Salvar automaticamente, recuperar, descartar | Suportado localmente; sem sincronização de conta |
+| Abertura sem chegada, desafio bloqueado e nova tentativa | `08-fluxo-complementares.html` | `/correspondence/[publicId]` | endpoints `/challenge`, `/challenge/reset`, `DeliveryController` | Bloqueios e tentativas controladas pelo backend | Suportado; não revelar conteúdo antes do gate |
+
+## Rotas mobile observadas
+
+`/`, `/(tabs)/index`, `/(tabs)/received`, `/(tabs)/create`, `/(tabs)/sent`, `/(tabs)/map`, `/(tabs)/journeys`, `/(tabs)/account`, `/create`, `/auth`, `/locations`, `/recipients`, `/track`, `/tracked`, `/simultaneous`, `/correspondence/[publicId]` e `/d/[publicId]`.
+
+## Referências incompletas
+
+Os HTMLs de criação e complementares agrupam vários estados em um arquivo; não há arquivo separado para cada variação de erro, confirmação, senha, forca, visitante ou recuperação. A implementação existente e os contratos devem decidir o comportamento desses estados, não a inferência visual.

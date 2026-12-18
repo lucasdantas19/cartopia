@@ -50,3 +50,14 @@ test('shows a short link preview without exposing the access token', () => {
     role: 'sender',
   })
 })
+
+test('rejects malformed and unsupported tracking links without throwing', () => {
+  assert.equal(parseDeliveryLink('https://cartopia.test/d/%ZZ#token=secret'), null)
+  assert.equal(parseDeliveryLink('https://cartopia.test/d/abc#token=%ZZ'), null)
+  assert.equal(parseDeliveryLink('file:///d/abc#token=secret'), null)
+  assert.equal(parseDeliveryLink('not a link'), null)
+})
+
+test('only recognizes an explicit sender role', () => {
+  assert.equal(parseDeliveryLink('https://cartopia.test/d/abc#token=secret&otherrole=sender')?.role, 'recipient')
+})

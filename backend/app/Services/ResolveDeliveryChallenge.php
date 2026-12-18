@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Models\Delivery;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Crypt;
 
 class ResolveDeliveryChallenge
 {
@@ -45,7 +45,9 @@ class ResolveDeliveryChallenge
     {
         $letter = $this->normalizeHangmanAnswer($answer);
         $letter = str_replace(' ', '', $letter);
-        if (strlen($letter) !== 1) return $this->hangmanResult($delivery, false, $this->remaining($delivery->unlock_attempts));
+        if (strlen($letter) !== 1) {
+            return $this->hangmanResult($delivery, false, $this->remaining($delivery->unlock_attempts));
+        }
 
         $state = $delivery->unlock_state ?? ['guessed_letters' => []];
         $guessed = array_values(array_unique($state['guessed_letters'] ?? []));
@@ -74,17 +76,21 @@ class ResolveDeliveryChallenge
 
     private function hangmanResult(Delivery $delivery, bool $solved, int $remaining): array
     {
-        if ($delivery->unlock_type !== 'hangman') return ['solved' => $solved, 'attempts_remaining' => $remaining];
+        if ($delivery->unlock_type !== 'hangman') {
+            return ['solved' => $solved, 'attempts_remaining' => $remaining];
+        }
         $answer = Crypt::decryptString((string) $delivery->unlock_answer_encrypted);
         $guessed = $delivery->unlock_state['guessed_letters'] ?? [];
         $pattern = implode(' ', array_map(fn (string $letter): string => $letter === ' ' ? '/' : (in_array($letter, $guessed, true) ? $letter : '_'), str_split($answer)));
         $wrong = array_values(array_filter($guessed, fn (string $letter): bool => ! str_contains($answer, $letter)));
+
         return ['solved' => $solved, 'attempts_remaining' => $remaining, 'pattern' => $pattern, 'guessed_letters' => $guessed, 'wrong_letters' => $wrong];
     }
 
     private function normalizeHangmanAnswer(string $answer): string
     {
         $answer = mb_strtoupper(transliterator_transliterate('Any-Latin; Latin-ASCII', trim($answer)));
+
         return preg_replace('/[^A-Z ]/', '', $answer) ?: '';
     }
 

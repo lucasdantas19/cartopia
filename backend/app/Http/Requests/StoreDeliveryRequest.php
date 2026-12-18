@@ -107,6 +107,7 @@ class StoreDeliveryRequest extends FormRequest
                         $validator->errors()->add('legs', 'O último trecho deve terminar no destino da entrega.');
                     }
                 }
+
                 return;
             }
             if ($validator->errors()->isNotEmpty()) {

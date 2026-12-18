@@ -30,7 +30,8 @@ export function extractTokenFromFragment(hash: string): string | null {
 
 export function parseDeliveryLink(value: string): { publicId: string; token: string; role: AccessRole } | null {
   try {
-    const url = new URL(value.trim(), window.location.origin)
+    const origin = typeof window === 'undefined' ? 'https://cartopia.invalid' : window.location.origin
+    const url = new URL(value.trim(), origin)
     const match = url.pathname.match(/^\/d\/([^/]+)$/)
     const token = extractTokenFromFragment(url.hash)
     if (!match || !token) return null

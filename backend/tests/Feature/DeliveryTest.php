@@ -202,11 +202,14 @@ it('reveals progressive adventure steps only as the delivery advances to the rec
         ->getJson('/api/deliveries/'.$publicId)
         ->assertOk()
         ->assertJsonPath('data.route_visibility', 'progressive')
-        ->assertJsonPath('data.hidden_steps_count', 2)
-        ->assertJsonPath('data.next_step_arrives_at', '2026-10-21T15:30:00.000000Z')
-        ->assertJsonCount(0, 'data.steps')
-        ->assertJsonCount(1, 'data.route_legs')
-        ->assertJsonMissingPath('data.steps.0.title');
+        ->assertJsonPath('data.hidden_steps_count', 1)
+        ->assertJsonPath('data.next_step_arrives_at', '2026-10-21T15:50:00.000000Z')
+        ->assertJsonPath('data.destination_revealed', false)
+        ->assertJsonPath('data.destination', 'Destino surpresa')
+        ->assertJsonPath('data.destination_location', null)
+        ->assertJsonCount(1, 'data.steps')
+        ->assertJsonCount(0, 'data.route_legs')
+        ->assertJsonPath('data.steps.0.title', 'Primeira surpresa');
 
     $this->withToken($senderToken)
         ->getJson('/api/deliveries/'.$publicId)
@@ -218,15 +221,17 @@ it('reveals progressive adventure steps only as the delivery advances to the rec
     $this->withToken($recipientToken)
         ->getJson('/api/deliveries/'.$publicId)
         ->assertOk()
-        ->assertJsonPath('data.hidden_steps_count', 1)
-        ->assertJsonCount(1, 'data.steps')
-        ->assertJsonPath('data.steps.0.title', 'Primeira surpresa');
+        ->assertJsonPath('data.hidden_steps_count', 0)
+        ->assertJsonPath('data.destination_revealed', false)
+        ->assertJsonCount(2, 'data.steps')
+        ->assertJsonPath('data.steps.1.title', 'Segunda surpresa');
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-21 15:51:00', 'UTC'));
     $this->withToken($recipientToken)
         ->getJson('/api/deliveries/'.$publicId)
         ->assertOk()
         ->assertJsonPath('data.hidden_steps_count', 0)
+        ->assertJsonPath('data.destination_revealed', true)
         ->assertJsonCount(2, 'data.steps');
 });
 

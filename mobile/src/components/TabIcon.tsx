@@ -1,51 +1,45 @@
-import { StyleSheet, View, type ColorValue } from 'react-native'
+import { type ColorValue } from 'react-native'
+import Svg, { Circle, Path } from 'react-native-svg'
+import { iconStyle } from '../theme'
 
-type Props = { name: 'home' | 'letter' | 'account' | 'map'; color: ColorValue }
+type Props = {
+  name: 'home' | 'letter' | 'account' | 'map' | 'delivery' | 'notification' | 'plus'
+  color: ColorValue
+}
 
 export function TabIcon({ name, color }: Props) {
   return (
-    <View
+    <Svg
       accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={styles.frame}
+      fill="none"
+      height={24}
+      stroke={color}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={iconStyle.strokeWidth}
+      viewBox="0 0 24 24"
+      width={24}
     >
       {name === 'home' ? (
-        <>
-          <View style={[styles.house, { borderColor: color }]} />
-          <View style={[styles.roof, { borderColor: color }]} />
-          <View style={[styles.door, { borderColor: color }]} />
-        </>
+        <Path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
       ) : name === 'letter' ? (
         <>
-          <View style={[styles.envelope, { borderColor: color }]} />
-          <View style={[styles.flap, { borderColor: color }]} />
+          <Path d="M3 19V9a6 6 0 0 1 12 0v10H3zM15 7h6v12h-6M7 11h4M9 19v3M18 7V2h4v3h-4" />
         </>
       ) : name === 'account' ? (
         <>
-          <View style={[styles.head, { borderColor: color }]} />
-          <View style={[styles.shoulders, { borderColor: color }]} />
+          <Circle cx={12} cy={8} r={3.5} />
+          <Path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2" />
         </>
+      ) : name === 'map' ? (
+        <Path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15" />
+      ) : name === 'delivery' ? (
+        <Path d="m3 10 19-7-7 19-4-8-8-4zM11 14 22 3" />
+      ) : name === 'notification' ? (
+        <Path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4" />
       ) : (
-        <>
-          <View style={[styles.mapFrame, { borderColor: color }]} />
-          <View style={[styles.mapFold, { borderColor: color }]} />
-          <View style={[styles.mapPin, { backgroundColor: color }]} />
-        </>
+        <Path d="M12 5v14m-7-7h14" />
       )}
-    </View>
+    </Svg>
   )
 }
-
-const styles = StyleSheet.create({
-  frame: { width: 24, height: 24 },
-  house: { position: 'absolute', left: 5, top: 10, width: 14, height: 12, borderWidth: 2, borderTopWidth: 0, borderRadius: 2 },
-  roof: { position: 'absolute', left: 5, top: 4, width: 14, height: 14, borderTopWidth: 2, borderLeftWidth: 2, transform: [{ rotate: '45deg' }] },
-  door: { position: 'absolute', left: 10, top: 15, width: 5, height: 7, borderWidth: 2, borderBottomWidth: 0 },
-  envelope: { position: 'absolute', left: 1, top: 5, width: 22, height: 16, borderWidth: 2, borderRadius: 3 },
-  flap: { position: 'absolute', left: 6, top: 2, width: 12, height: 12, borderBottomWidth: 2, borderRightWidth: 2, transform: [{ rotate: '45deg' }] },
-  head: { position: 'absolute', left: 8, top: 1, width: 9, height: 9, borderWidth: 2, borderRadius: 5 },
-  shoulders: { position: 'absolute', left: 3, top: 13, width: 19, height: 10, borderWidth: 2, borderTopLeftRadius: 10, borderTopRightRadius: 10 },
-  mapFrame: { position: 'absolute', left: 2, top: 4, width: 20, height: 17, borderWidth: 2, borderRadius: 3 },
-  mapFold: { position: 'absolute', left: 8, top: 4, width: 7, height: 17, borderLeftWidth: 1, borderRightWidth: 1, transform: [{ skewY: '-15deg' }] },
-  mapPin: { position: 'absolute', left: 10, top: 7, width: 5, height: 5, borderRadius: 3 },
-})

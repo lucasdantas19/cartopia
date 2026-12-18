@@ -6,7 +6,17 @@
     "orientation": "portrait",
     "scheme": "cartopia",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router", "expo-secure-store", "expo-notifications"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Use sua localização para marcar a partida ou o destino da entrega."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },

@@ -1,10 +1,14 @@
 <?php
 
+use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateDeliveryBroadcast;
+use App\Http\Middleware\AuthenticateOptionalUser;
+use App\Http\Middleware\AuthenticateUser;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -20,13 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'admin.access' => \App\Http\Middleware\AuthenticateAdmin::class,
-            'user.auth' => \App\Http\Middleware\AuthenticateUser::class,
-            'user.optional' => \App\Http\Middleware\AuthenticateOptionalUser::class,
+            'admin.access' => AuthenticateAdmin::class,
+            'user.auth' => AuthenticateUser::class,
+            'user.optional' => AuthenticateOptionalUser::class,
         ]);
         $middleware->replace(
-            \Illuminate\Http\Middleware\TrustProxies::class,
-            \App\Http\Middleware\TrustProxies::class,
+            TrustProxies::class,
+            App\Http\Middleware\TrustProxies::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

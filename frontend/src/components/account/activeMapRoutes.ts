@@ -1,4 +1,4 @@
-import type { ActiveMapDelivery } from '../../services/api'
+import type { ActiveMapDelivery } from '../../domain/account/types'
 
 export const activeMapColors = ['#7655b4', '#c05445', '#087e74', '#b26a00', '#2163b5']
 

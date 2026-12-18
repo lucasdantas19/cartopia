@@ -1,18 +1,23 @@
 import { accountSections, type AccountSection } from '../utils/accountNavigation'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, clearDefaultLocation, deleteDeliveryPreference, deleteLocation, deleteRecipient, deleteTrackedDelivery, fetchAccount, fetchActiveMapDeliveries, fetchAllSavedLocations, fetchIncomingDeliveryToken, fetchRecipientDeliveries, fetchSentDeliveryToken, fetchTrackedDeliveryToken, getAuthToken, logout, openDeliveryMessage, saveDeliveryPreference, saveLocation, saveRecipient, saveTrackedDelivery, setAuthToken, setDefaultLocation, updateDeliverySettings, updateLocation, updateRecipient, type AccountDelivery, type AccountListKey, type AccountPages, type ActiveMapDelivery, type AuthUser, type DeliveryPreference, type DeliverySettings, type IncomingDelivery, type PaginationMeta, type SavedLocation, type SavedRecipient, type TrackedDelivery } from '../services/api'
+import { ApiError, clearDefaultLocation, deleteDeliveryPreference, deleteLocation, deleteRecipient, deleteTrackedDelivery, fetchAccount, fetchActiveMapDeliveries, fetchAllSavedLocations, fetchIncomingDeliveryToken, fetchRecipientDeliveries, fetchSentDeliveryToken, fetchTrackedDeliveryToken, getAuthToken, logout, openDeliveryMessage, saveDeliveryPreference, saveLocation, saveRecipient, saveTrackedDelivery, setAuthToken, setDefaultLocation, updateDeliverySettings, updateLocation, updateRecipient } from '../services/api'
+import type { AccountDelivery, AccountListKey, AccountPages, ActiveMapDelivery, AuthUser, DeliveryPreference, DeliverySettings, IncomingDelivery, PaginationMeta, SavedLocation, SavedRecipient, TrackedDelivery } from '../domain/account/types'
 import { Shell } from '../components/layout/Shell'
 import { LocationPicker } from '../components/delivery/LocationPicker'
 import { parseDeliveryLink } from '../services/accessToken'
 import { ActiveDeliveriesMap } from '../components/account/ActiveDeliveriesMap'
+import { AccountShortcutIllustration } from '../components/account/AccountShortcutIllustration'
 import { activeMapColors, activeMapRoute } from '../components/account/activeMapRoutes'
 import { filterSavedRecipients } from '../utils/recipientDeliveries'
+import { prioritizeUpcomingDeliveries } from '../utils/accountJourneys'
+import { formatRemaining, progressRatioFromInstants } from '../utils/dateTime'
 
 interface AccountPageProps {
   section: AccountSection
   onNavigate: (path: string) => void
   onHome: () => void
+  onCreate: () => void
   onPrivacy: () => void
   onLogout: () => void
   onTrack: (publicId: string, token: string, role: 'sender' | 'recipient', openMessage?: boolean) => void
@@ -135,12 +140,13 @@ function AccountPagination({ page, total, onPageChange, label }: AccountPaginati
   )
 }
 
-export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, onTrack }: AccountPageProps) {
+export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, onLogout, onTrack }: AccountPageProps) {
   const [account, setAccount] = useState<{ user: AuthUser; deliveries: AccountDelivery[]; locations: SavedLocation[]; recipients: SavedRecipient[]; trackedDeliveries: TrackedDelivery[]; incomingDeliveries: IncomingDelivery[]; deliverySettings: DeliverySettings; deliveryPreferences: DeliveryPreference[]; pagination: Record<AccountListKey, PaginationMeta> } | null>(null)
   const letterRef = useRef<HTMLDialogElement>(null)
   const confirmationRef = useRef<HTMLDialogElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [busy, setBusy] = useState(false)
+  const [clockNow, setClockNow] = useState(() => Date.now())
   const [error, setError] = useState('')
   const [activeDeliveries, setActiveDeliveries] = useState<ActiveMapDelivery[]>([])
   const [activeMapLoading, setActiveMapLoading] = useState(true)
@@ -166,6 +172,10 @@ export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, 
   const [letterLoading, setLetterLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [confirmation, setConfirmation] = useState<{ message: string; onConfirm: () => void } | null>(null)
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
   useEffect(() => {
     if (!letterModal) return
     const previousFocus = document.activeElement as HTMLElement | null
@@ -258,7 +268,7 @@ export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, 
     }
   }
   useEffect(() => {
-    if (section !== 'sent') return
+    if (section !== 'sent' && section !== 'overview') return
     let active = true
     async function refreshActiveMap() {
       try {
@@ -418,12 +428,12 @@ export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, 
   const trackedCount = account?.pagination.trackedDeliveries.total ?? 0
   const unopenedCount = account?.pagination.unopenedDeliveries.total ?? 0
   const openedCount = account?.pagination.openedLetters.total ?? 0
-  const incomingCount = unopenedCount + openedCount
   const openedLetters = account?.incomingDeliveries.filter((item) => item.opened_at !== null) ?? []
   const unopenedDeliveries = account?.incomingDeliveries.filter((item) => item.opened_at === null) ?? []
   const firstName = account?.user.name.split(' ')[0] ?? 'por aqui'
   const currentSection = accountSections.find((item) => item.id === section)!
   const readyLetters = unopenedDeliveries.filter((item) => item.status === 'DELIVERED')
+  const journeyPreviews = prioritizeUpcomingDeliveries(activeDeliveries, 3)
   const visibleRecipients = filterSavedRecipients(account?.recipients ?? [], recipientSearch)
   const recipientsWithEmail = account?.recipients.filter((item) => item.email) ?? []
   function changeListPage(key: AccountListKey, page: number) {
@@ -466,7 +476,7 @@ export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, 
           <button
             className="button primary"
             type="button"
-            onClick={onHome}>Escrever uma carta</button>
+            onClick={onCreate}>Escrever uma carta</button>
         </aside>
         <div className="account-content" aria-busy={busy}>
           <header className="account-page-heading">
@@ -488,35 +498,100 @@ export function AccountPage({ section, onNavigate, onHome, onPrivacy, onLogout, 
           )}
           {account && section === 'overview' && (
             <section className="account-dashboard" aria-label="Resumo do seu correio">
-              <div className="account-welcome">
-                <span className="account-welcome-mark" aria-hidden="true">✉</span>
-                <div>
-                  <h2>{readyLetters.length ? 'Há carinho esperando por você.' : 'Toda lembrança começa com uma carta.'}</h2>
-                  <p>{readyLetters.length ? `${readyLetters.length} ${readyLetters.length === 1 ? 'mensagem pronta' : 'mensagens prontas'} para abrir na sua caixa de cartas.` : 'Escreva para alguém especial ou acompanhe as histórias que já estão a caminho.'}</p>
-                  <button
-                    className="button primary"
-                    type="button"
-                    onClick={() => readyLetters.length ? onNavigate('/conta/cartas') : onHome()}>
-                    {readyLetters.length ? 'Abrir caixa de cartas' : 'Escrever uma carta'}
-                  </button>
+              <nav className="account-quick-links" aria-label="Atalhos do correio">
+                <button
+                  className="account-shortcut-card mailbox-shortcut"
+                  type="button"
+                  onClick={() => onNavigate('/conta/cartas')}>
+                  <span className="account-shortcut-art">
+                    <AccountShortcutIllustration kind="mailbox" />
+                  </span>
+                  <span className="account-shortcut-copy">
+                    <strong>Caixa postal</strong>
+                    <small>Cartas que chegaram para você</small>
+                  </span>
+                  {unopenedCount > 0 && (
+                    <span className="account-shortcut-badge" aria-label={`${unopenedCount} cartas não lidas`}>
+                      {unopenedCount}
+                    </span>
+                  )}
+                  <svg className="account-shortcut-arrow" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                <button
+                  className="account-shortcut-card courier-shortcut"
+                  type="button"
+                  onClick={() => onNavigate('/conta/envios')}>
+                  <span className="account-shortcut-art">
+                    <AccountShortcutIllustration kind="courier" />
+                  </span>
+                  <span className="account-shortcut-copy">
+                    <strong>Minhas entregas</strong>
+                    <small>Acompanhe as cartas que enviou</small>
+                  </span>
+                  <svg className="account-shortcut-arrow" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                <button
+                  className="account-shortcut-card new-letter-shortcut"
+                  type="button"
+                  onClick={onCreate}>
+                  <span className="account-shortcut-art">
+                    <AccountShortcutIllustration kind="letter" />
+                  </span>
+                  <span className="account-shortcut-copy">
+                    <strong>Nova carta</strong>
+                    <small>Prepare uma surpresa especial</small>
+                  </span>
+                  <svg className="account-shortcut-arrow" viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </nav>
+              <section className="account-journeys" aria-labelledby="account-journeys-title">
+                <div className="account-journeys-heading">
+                  <div>
+                    <p className="account-section-kicker">A caminho</p>
+                    <h2 id="account-journeys-title">Cartas em jornada</h2>
+                  </div>
+                  {activeDeliveries.length > 0 && (
+                    <button type="button" onClick={() => onNavigate('/conta/envios')}>
+                      Ver todas <span aria-hidden="true">→</span>
+                    </button>
+                  )}
                 </div>
-              </div>
-              <div className="account-quick-links">
-                {[
-                  { label: 'Cartas recebidas', count: incomingCount, path: '/conta/cartas', hint: 'Novas mensagens e cartas abertas' },
-                  { label: 'Meus envios', count: deliveryCount, path: '/conta/envios', hint: 'Viagens no mapa e histórico' },
-                  { label: 'Acompanhamentos', count: trackedCount, path: '/conta/acompanhamentos', hint: 'Entregas que você salvou' },
-                ].map((item) => (
-                  <button
-                    key={item.path}
-                    type="button"
-                    onClick={() => onNavigate(item.path)}>
-                    <strong>{item.count}</strong>
-                    <span>{item.label} →</span>
-                    <small>{item.hint}</small>
-                  </button>
-                ))}
-              </div>
+                {activeMapLoading ? (
+                  <p className="account-journeys-message" role="status">Procurando cartas em trânsito…</p>
+                ) : activeMapError ? (
+                  <p className="account-journeys-message error-message" role="alert">{activeMapError}</p>
+                ) : journeyPreviews.length === 0 ? (
+                  <p className="account-journeys-message">Nenhuma carta em trânsito por enquanto. As próximas aventuras aparecem aqui.</p>
+                ) : (
+                  <div className="account-journey-list">
+                    {journeyPreviews.map((delivery) => {
+                      const progress = Math.round(progressRatioFromInstants(delivery.starts_at, delivery.arrives_at, clockNow) * 100)
+                      return (
+                        <button
+                          className="account-journey-card"
+                          key={delivery.public_id}
+                          type="button"
+                          onClick={() => onNavigate('/conta/envios')}>
+                          <span className="account-journey-card-topline">
+                            <strong>Para {delivery.recipient_name}</strong>
+                            <small>{formatRemaining(delivery.arrives_at, clockNow)}</small>
+                          </span>
+                          <span className="account-journey-route">{delivery.origin} <span aria-hidden="true">→</span> {delivery.destination}</span>
+                          <span className="account-journey-progress" role="progressbar" aria-label={`Progresso da carta para ${delivery.recipient_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                            <span style={{ width: `${progress}%` }} />
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
               <div className="account-agenda-shortcut">
                 <div>
                   <h2>Sua agenda</h2>

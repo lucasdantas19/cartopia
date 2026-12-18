@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { DeliverySummary } from './DeliverySummary'
+import { SavedRecipientPicker } from './SavedRecipientPicker'
 import { FieldError } from './FieldError'
 import { handleCourierImageError } from './courierImage'
 import { LocationPicker } from './LocationPicker'
@@ -8,11 +9,15 @@ import { JourneyPreview } from './JourneyPreview'
 import { couriers } from '../../domain/delivery/couriers'
 import { locations } from '../../domain/delivery/locations'
 import type { CreateDeliveryInput, CreateDeliveryStep, DestinationSource } from '../../domain/delivery/types'
-import type { RecipientDeliveryOptions, SavedLocation, SavedRecipient } from '../../services/api'
+import type { RecipientDeliveryOptions, SavedLocation, SavedRecipient } from '../../domain/account/types'
 import { toggleFormSection, type FormSectionState } from '../../utils/formSections'
+import { guidedCreationStages } from '../../utils/guidedCreation'
 
 interface CreateDeliveryFormProps {
   form: CreateDeliveryInput
+  creationMode: 'classic' | 'guided'
+  guidedStep: number
+  onGuidedStepChange: (step: number) => void
   adventureEnabled: boolean
   error: string
   fieldErrors: Record<string, string[]>
@@ -47,10 +52,18 @@ function toLocalDateTimeInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors, submitting, onSubmit, onFieldChange, onEndpointChange, onAdventureChange, onDeliveryModeChange, onUnlockTypeChange, onStepChange, onStepLocationChange, onAddStep, onRemoveStep, onMoveStep, savedLocations, savedRecipients, recipientOptions, onCheckRecipientOptions, onDestinationSourceChange, canSaveNewItems, saveNewRecipient, onSaveNewRecipientChange, saveNewOrigin, onSaveNewOriginChange, saveNewDestination, onSaveNewDestinationChange }: CreateDeliveryFormProps) {
+export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedStepChange, adventureEnabled, error, fieldErrors, submitting, onSubmit, onFieldChange, onEndpointChange, onAdventureChange, onDeliveryModeChange, onUnlockTypeChange, onStepChange, onStepLocationChange, onAddStep, onRemoveStep, onMoveStep, savedLocations, savedRecipients, recipientOptions, onCheckRecipientOptions, onDestinationSourceChange, canSaveNewItems, saveNewRecipient, onSaveNewRecipientChange, saveNewOrigin, onSaveNewOriginChange, saveNewDestination, onSaveNewDestinationChange }: CreateDeliveryFormProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [openSections, setOpenSections] = useState<FormSectionState>({ message: true, courier: false, adventure: false })
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({})
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
+  const [navigationError, setNavigationError] = useState('')
+  const [showRecipientEmail, setShowRecipientEmail] = useState(Boolean(form.recipient_email))
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     if (!error && !Object.values(fieldErrors).some((messages) => messages.length > 0)) return
@@ -108,13 +121,26 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
     }
   }
 
+  const selectedSavedRecipient = savedRecipients.find((recipient) => (
+    recipient.name === form.recipient_name &&
+    (recipient.email ?? '') === (form.recipient_email ?? '')
+  ))
+
+  function selectSavedRecipient(recipient: SavedRecipient) {
+    onFieldChange('recipient_name', recipient.name)
+    onFieldChange('recipient_email', recipient.email ?? '')
+    onSaveNewRecipientChange(false)
+    onDestinationSourceChange('specific')
+    onCheckRecipientOptions(recipient.email ?? '')
+  }
+
   const messageComplete = Boolean(form.message.trim() && form.recipient_name.trim())
   const courierComplete = couriers.some((courier) => courier.code === form.courier)
   const stepsComplete = Boolean(
     form.steps?.length &&
     form.steps.every((step, index) => {
       const arrival = new Date(step.arrival_at ?? '')
-      const previousArrival = index === 0 ? Date.now() : new Date(form.steps?.[index - 1]?.arrival_at ?? '').getTime()
+      const previousArrival = index === 0 ? currentTime : new Date(form.steps?.[index - 1]?.arrival_at ?? '').getTime()
       return step.title.trim() && !Number.isNaN(arrival.getTime()) && arrival.getTime() > previousArrival
     }),
   )
@@ -122,7 +148,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
   const arrivalAtComplete = Boolean(
     form.arrival_at &&
     !Number.isNaN(arrivalAt.getTime()) &&
-    arrivalAt.getTime() > Date.now(),
+    arrivalAt.getTime() > currentTime,
   )
   const recipientError = fieldErrors.recipient_name?.[0]
     ?? (touchedFields.recipient_name && !form.recipient_name.trim() ? 'Informe o nome do destinatário.' : undefined)
@@ -136,26 +162,132 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
     ? Math.ceil((arrivalAt.getTime() - lastStepArrival.getTime()) / 60000)
     : 0
   const adventureDuration = arrivalAtComplete
-    ? Math.ceil((arrivalAt.getTime() - Date.now()) / 60000)
+    ? Math.ceil((arrivalAt.getTime() - currentTime) / 60000)
     : 0
+  const hasRoute = form.delivery_mode === 'playful'
+    ? Boolean(form.origin.trim() && form.destination.trim() && form.origin.trim() !== form.destination.trim())
+    : Boolean(
+        form.origin_location &&
+        (form.destination_source !== 'specific' || (
+          form.destination_location &&
+          (form.origin_location.latitude !== form.destination_location.latitude ||
+            form.origin_location.longitude !== form.destination_location.longitude)
+        )),
+      )
   const routeComplete = Boolean(
-    form.origin_location &&
-    (form.destination_source !== 'specific' || form.destination_location) &&
+    hasRoute &&
     arrivalAtComplete &&
+    (form.unlock_type === 'none' || form.unlock_password?.trim()) &&
     (!adventureEnabled || (stepsComplete && adventureFinalDuration > 0)),
+  )
+
+  function goToGuidedStep(step: number) {
+    setNavigationError('')
+    onGuidedStepChange(step)
+    window.requestAnimationFrame(() => {
+      formRef.current?.querySelector<HTMLElement>('.guided-heading h2')?.focus()
+    })
+  }
+
+  function continueGuided() {
+    setNavigationError('')
+    if (guidedStep === 0) {
+      setTouchedFields((current) => ({ ...current, recipient_name: true, message: true }))
+      const invalidField = !form.recipient_name.trim()
+        ? 'recipient_name'
+        : !form.message.trim() ? 'message' : null
+      const emailInput = formRef.current?.querySelector<HTMLInputElement>('#recipient_email')
+      if (invalidField || (emailInput && !emailInput.validity.valid)) {
+        const field = invalidField ?? 'recipient_email'
+        window.requestAnimationFrame(() => document.getElementById(field)?.focus())
+        return
+      }
+    }
+    if (guidedStep === 1 && !courierComplete) {
+      setNavigationError('Escolha um entregador para continuar.')
+      return
+    }
+    if (guidedStep === 3 && !hasRoute) {
+      setNavigationError('Escolha uma origem e um destino diferentes para continuar.')
+      return
+    }
+    if (guidedStep === 4 && (!arrivalAtComplete || (adventureEnabled && (!stepsComplete || adventureFinalDuration <= 0)))) {
+      setNavigationError('Confira a chegada e os horários das paradas da aventura.')
+      return
+    }
+    if (guidedStep === 5 && form.unlock_type !== 'none' && !form.unlock_password?.trim()) {
+      setNavigationError('Informe a senha ou palavra secreta para continuar.')
+      window.requestAnimationFrame(() => {
+        document.getElementById(form.unlock_type === 'password' ? 'unlock-password' : 'unlock-hangman-word')?.focus()
+      })
+      return
+    }
+    goToGuidedStep(guidedStep + 1)
+  }
+
+  const senderField = (
+    <section
+      className={creationMode === 'guided' ? 'message-group guided-signature' : 'message-group'}
+      aria-labelledby="sender-group-title"
+    >
+      <div className="message-group-heading">
+        <div>
+          <span className="message-group-kicker">Grupo 01</span>
+          <h3 id="sender-group-title">De quem é a carta?</h3>
+        </div>
+      </div>
+      <label htmlFor="sender_name">
+        {creationMode === 'guided' ? 'De' : 'Seu nome'} <small>(opcional)</small>
+      </label>
+      <input
+        id="sender_name"
+        maxLength={120}
+        value={form.sender_name}
+        aria-invalid={fieldErrors.sender_name ? true : undefined}
+        aria-describedby={fieldErrors.sender_name ? 'sender-name-error' : undefined}
+        onBlur={() => touchField('sender_name')}
+        onChange={(event) => onFieldChange('sender_name', event.target.value)}
+        placeholder={creationMode === 'guided' ? 'Seu nome ou assinatura' : 'Como devemos assinar?'}
+      />
+      {fieldErrors.sender_name && (
+        <FieldError id="sender-name-error" messages={fieldErrors.sender_name} />
+      )}
+    </section>
   )
 
   return (
     <form
       ref={formRef}
-      className="delivery-form"
-      onSubmit={onSubmit}
+      className={`delivery-form ${creationMode === 'guided' ? `guided-form guided-stage-${guidedStep}` : ''}`}
+      noValidate={creationMode === 'guided'}
+      onSubmit={(event) => {
+        if (creationMode === 'guided' && guidedStep < guidedCreationStages.length - 1) {
+          event.preventDefault()
+          continueGuided()
+          return
+        }
+        onSubmit(event)
+      }}
       onInvalidCapture={(event) => {
         const field = event.target as HTMLInputElement
         setOpenSections({ message: true, courier: true, adventure: true })
         window.requestAnimationFrame(() => field.focus())
       }}
     >
+      {creationMode === 'guided' && (
+        <div className="guided-heading" key={guidedStep}>
+          <div className="guided-progress-label">
+            <span>UMA CARTA EM BOA COMPANHIA</span>
+            <span>{guidedStep + 1} de {guidedCreationStages.length}</span>
+          </div>
+          <div className="guided-progress" role="progressbar" aria-label="Progresso da criação" aria-valuemin={1} aria-valuemax={guidedCreationStages.length} aria-valuenow={guidedStep + 1}>
+            {guidedCreationStages.map((stage, index) => <span key={stage.title} className={index <= guidedStep ? 'complete' : ''} />)}
+          </div>
+          <p className="guided-kicker">{`Etapa ${guidedStep + 1}`}</p>
+          <h2 tabIndex={-1}>{guidedCreationStages[guidedStep].title}</h2>
+          <p>{guidedCreationStages[guidedStep].hint}</p>
+        </div>
+      )}
       <nav className="form-journey" aria-label="Etapas para preparar a entrega">
         <button type="button" className={`${messageComplete ? 'completed ' : ''}${!messageComplete ? 'active' : ''}`} aria-current={!messageComplete ? 'step' : undefined} aria-controls="message-section-content" onClick={() => openSection('message')}>
           <b>{messageComplete ? '✓' : '01'}</b>
@@ -172,7 +304,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
           <small>Trace a rota</small>
         </button>
       </nav>
-      <div className={`form-section form-collapsible ${openSections.message ? 'is-open' : ''}`}>
+      <div className={`form-section form-collapsible guided-recipient ${openSections.message || (creationMode === 'guided' && guidedStep === 0) ? 'is-open' : ''}`}>
         <div id="message-section-heading" className="section-heading" role="button" tabIndex={0} aria-expanded={openSections.message} aria-controls="message-section-content" onClick={() => toggleSection('message')} onKeyDown={(event) => handleSectionKeyDown(event, 'message')}>
           <span>01</span>
           <div>
@@ -183,37 +315,17 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
         </div>
         <div id="message-section-content" className="message-section-content">
           <div className="message-details-groups">
-          <section className="message-group" aria-labelledby="sender-group-title">
-            <div className="message-group-heading">
-              <div>
-                <span className="message-group-kicker">Grupo 01</span>
-                <h3 id="sender-group-title">De quem é a carta?</h3>
-              </div>
-            </div>
-            <label htmlFor="sender_name">
-              Seu nome <small>(opcional)</small>
-            </label>
-            <input
-              id="sender_name"
-              maxLength={120}
-              value={form.sender_name}
-              aria-invalid={fieldErrors.sender_name ? true : undefined}
-              aria-describedby={fieldErrors.sender_name ? 'sender-name-error' : undefined}
-              onBlur={() => touchField('sender_name')}
-              onChange={(event) => onFieldChange('sender_name', event.target.value)}
-              placeholder="Como devemos assinar?"
-            />
-            {fieldErrors.sender_name && (
-              <FieldError id="sender-name-error" messages={fieldErrors.sender_name} />
-            )}
-          </section>
-          <section className="message-group" aria-labelledby="recipient-group-title">
+          {creationMode === 'classic' && senderField}
+          <section
+            className={creationMode === 'guided' ? 'message-group guided-recipient-field' : 'message-group'}
+            aria-labelledby="recipient-group-title"
+          >
             <div className="message-group-heading">
               <div>
                 <span className="message-group-kicker">Grupo 02</span>
                 <h3 id="recipient-group-title">Para quem vai a carta?</h3>
               </div>
-              {savedRecipients.length > 0 ? (
+              {creationMode === 'classic' && savedRecipients.length > 0 ? (
                 <label className="saved-recipient-action">
                   <span>Usar destinatário salvo</span>
                   <select
@@ -250,8 +362,17 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
                 </label>
               ) : null}
             </div>
+            {creationMode === 'guided' && savedRecipients.length > 0 && (
+              <div className="guided-recipient-picker">
+                <SavedRecipientPicker
+                  recipients={savedRecipients}
+                  selectedId={selectedSavedRecipient?.id}
+                  onSelect={selectSavedRecipient}
+                />
+              </div>
+            )}
             <label htmlFor="recipient_name">
-              Nome do destinatário <span className="required">*</span>
+              {creationMode === 'guided' ? 'Para' : 'Nome do destinatário'} <span className="required">*</span>
             </label>
             <input
               id="recipient_name"
@@ -261,9 +382,28 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
               aria-invalid={recipientError ? true : undefined}
               aria-describedby={recipientError ? 'recipient-name-error' : undefined}
               onBlur={() => touchField('recipient_name')}
-              onChange={(event) => onFieldChange('recipient_name', event.target.value)}
+              onChange={(event) => {
+                onFieldChange('recipient_name', event.target.value)
+                if (selectedSavedRecipient && event.target.value !== selectedSavedRecipient.name) {
+                  onFieldChange('recipient_email', '')
+                  onDestinationSourceChange('specific')
+                  onCheckRecipientOptions('')
+                }
+              }}
               placeholder="Nome de quem vai receber"
             />
+            {creationMode === 'guided' && !showRecipientEmail && !emailError && (
+              <button
+                className="text-button recipient-email-toggle"
+                type="button"
+                aria-expanded={false}
+                onClick={() => setShowRecipientEmail(true)}
+              >
+                {form.recipient_email ? 'Editar e-mail vinculado' : '+ Adicionar e-mail'}
+              </button>
+            )}
+            {(creationMode === 'classic' || showRecipientEmail || emailError) && (
+              <div className="recipient-email-details">
             <label className="recipient-email-field" htmlFor="recipient_email">
               E-mail <small>(opcional)</small>
             </label>
@@ -287,26 +427,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             {emailError ? (
               <FieldError id="recipient-email-error" messages={[emailError]} />
             ) : null}
-            {form.delivery_mode === 'real' && recipientOptions?.available && (
-              <fieldset className="recipient-destination-options">
-                <legend>Destino para este destinatário</legend>
-                <label className={form.destination_source === 'specific' ? 'journey-choice-option selected' : 'journey-choice-option'}>
-                  <input type="radio" name="destination_source" checked={form.destination_source === 'specific'} onChange={() => onDestinationSourceChange('specific')} />
-                  <span><strong>Escolher um lugar específico</strong><small>Defina o destino desta carta agora.</small></span>
-                </label>
-                {recipientOptions.recipient_default_available && (
-                  <label className={form.destination_source === 'recipient_default' ? 'journey-choice-option selected' : 'journey-choice-option'}>
-                    <input type="radio" name="destination_source" checked={form.destination_source === 'recipient_default'} onChange={() => onDestinationSourceChange('recipient_default')} />
-                    <span><strong>Endereço padrão do destinatário</strong><small>O endereço fica protegido e é resolvido pela conta.</small></span>
-                  </label>
-                )}
-                {recipientOptions.contact_preference_available && (
-                  <label className={form.destination_source === 'contact_preference' ? 'journey-choice-option selected' : 'journey-choice-option'}>
-                    <input type="radio" name="destination_source" checked={form.destination_source === 'contact_preference'} onChange={() => onDestinationSourceChange('contact_preference')} />
-                    <span><strong>Preferência salva para você</strong><small>Usar a configuração que esta pessoa deixou para seu contato.</small></span>
-                  </label>
-                )}
-              </fieldset>
+              </div>
             )}
             {canSaveNewItems && !savedRecipients.some((recipient) => recipient.name.toLowerCase() === form.recipient_name.trim().toLowerCase() && (recipient.email ?? '').toLowerCase() === (form.recipient_email ?? '').trim().toLowerCase()) && form.recipient_name.trim() && (
               <label className="save-new-option">
@@ -328,7 +449,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
               <div>
                 <span className="message-group-kicker">Grupo 03</span>
                 <label htmlFor="message" className="message-label">
-                  Escreva sua carta <span className="required">*</span>
+                  {creationMode === 'guided' ? 'Mensagem' : 'Escreva sua carta'} <span className="required">*</span>
                 </label>
               </div>
               <span>O coração da viagem</span>
@@ -342,8 +463,8 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
               aria-describedby={messageError ? 'message-error' : undefined}
               onBlur={() => touchField('message')}
               onChange={(event) => onFieldChange('message', event.target.value)}
-              placeholder="Querido(a)..."
-              rows={7}
+              placeholder="Comece a escrever sua carta..."
+              rows={creationMode === 'guided' ? 14 : 7}
             />
             <div className="message-composer-footer">
               <span>Escreva do seu jeito.</span>
@@ -351,9 +472,10 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             </div>
             {messageError && <FieldError id="message-error" messages={[messageError]} />}
           </div>
+          {creationMode === 'guided' && senderField}
         </div>
       </div>
-      <div className={`form-section form-collapsible ${openSections.courier ? 'is-open' : ''}`}>
+      <div className={`form-section form-collapsible guided-courier ${openSections.courier || (creationMode === 'guided' && guidedStep === 1) ? 'is-open' : ''}`}>
         <div id="courier-section-heading" className="section-heading" role="button" tabIndex={0} aria-expanded={openSections.courier} aria-controls="courier-section-content" onClick={() => toggleSection('courier')} onKeyDown={(event) => handleSectionKeyDown(event, 'courier')}>
           <span>02</span>
           <div>
@@ -377,7 +499,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
         </div>
         {fieldErrors.courier && <FieldError id="courier-error" messages={fieldErrors.courier} />}
       </div>
-      <div className={`form-section form-collapsible ${openSections.adventure ? 'is-open' : ''}`}>
+      <div className={`form-section form-collapsible guided-route ${openSections.adventure || (creationMode === 'guided' && guidedStep >= 2 && guidedStep <= 5) ? 'is-open' : ''}`}>
         <div id="adventure-section-heading" className="section-heading" role="button" tabIndex={0} aria-expanded={openSections.adventure} aria-controls="adventure-section-content" onClick={() => toggleSection('adventure')} onKeyDown={(event) => handleSectionKeyDown(event, 'adventure')}>
           <span>03</span>
           <div>
@@ -387,6 +509,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
           <b className="section-toggle-icon" aria-hidden="true">{openSections.adventure ? '−' : '+'}</b>
         </div>
         <div id="adventure-section-content">
+        <div className="guided-travel-mode">
         <fieldset className="journey-choice">
           <legend>Como sua carta vai viajar?</legend>
           <label className={`journey-choice-option ${!adventureEnabled ? 'selected' : ''}`}>
@@ -409,11 +532,34 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             <span><strong>Locais lúdicos</strong><small>Invente lugares e crie uma viagem imaginária, sem mapa.</small></span>
           </label>
         </fieldset>
-        <section className="route-configuration" aria-labelledby="route-configuration-title">
+        </div>
+        <section className="route-configuration guided-route-endpoints" aria-labelledby="route-configuration-title">
           <div className="journey-group-heading">
             <h3 id="route-configuration-title">Escolha o percurso</h3>
             <p>{form.delivery_mode === 'real' ? 'Informe onde a carta começa e termina.' : 'Conte onde a viagem imaginária começa e termina.'}</p>
           </div>
+          {form.delivery_mode === 'real' && recipientOptions?.available &&
+          (recipientOptions.recipient_default_available || recipientOptions.contact_preference_available) && (
+            <fieldset className="recipient-destination-options">
+              <legend>Destino para este destinatário</legend>
+              <label className={form.destination_source === 'specific' ? 'journey-choice-option selected' : 'journey-choice-option'}>
+                <input type="radio" name="destination_source" checked={form.destination_source === 'specific'} onChange={() => onDestinationSourceChange('specific')} />
+                <span><strong>Escolher um lugar no mapa</strong><small>Selecione o endereço de chegada da carta.</small></span>
+              </label>
+              {recipientOptions.recipient_default_available && (
+                <label className={form.destination_source === 'recipient_default' ? 'journey-choice-option selected' : 'journey-choice-option'}>
+                  <input type="radio" name="destination_source" checked={form.destination_source === 'recipient_default'} onChange={() => onDestinationSourceChange('recipient_default')} />
+                  <span><strong>Endereço padrão do destinatário</strong><small>O endereço fica protegido e é resolvido pela conta.</small></span>
+                </label>
+              )}
+              {recipientOptions.contact_preference_available && (
+                <label className={form.destination_source === 'contact_preference' ? 'journey-choice-option selected' : 'journey-choice-option'}>
+                  <input type="radio" name="destination_source" checked={form.destination_source === 'contact_preference'} onChange={() => onDestinationSourceChange('contact_preference')} />
+                  <span><strong>Preferência salva para você</strong><small>Usar a configuração que esta pessoa deixou para seu contato.</small></span>
+                </label>
+              )}
+            </fieldset>
+          )}
           <div className="route-fields">
             {form.delivery_mode === 'playful' ? (
               <div className="endpoint-location-field">
@@ -436,14 +582,13 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             ) : (
               <div className="endpoint-location-field recipient-destination-confirmation">
                 <label>Destino</label>
-                <strong>Endereço protegido do destinatário</strong>
+                <strong>{form.destination_source === 'recipient_default' ? 'Endereço padrão do destinatário' : 'Preferência salva para você'}</strong>
                 <p>O local será resolvido no momento do envio e não será exibido aqui.</p>
               </div>
             )}
           </div>
-          {form.delivery_mode === 'real' && recipientOptions?.available && (
-            <p className="field-help route-context-help">Você também pode usar o endereço protegido ou uma preferência salva do destinatário.</p>
-          )}
+        </section>
+        <div className="guided-timing">
           {adventureEnabled && (
             <fieldset className="journey-visibility">
               <legend>Visibilidade das paradas</legend>
@@ -465,7 +610,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
                 id="arrival_at"
                 type="datetime-local"
                 required
-                min={toLocalDateTimeInput(new Date())}
+                min={toLocalDateTimeInput(new Date(currentTime))}
                 value={form.arrival_at ?? ''}
                 aria-invalid={fieldErrors.arrival_at ? true : undefined}
                 aria-describedby={fieldErrors.arrival_at ? 'arrival-at-error' : 'arrival-at-help'}
@@ -486,7 +631,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             <div className="steps-editor-heading"><div><label>Paradas da aventura</label><small>Defina o tempo desde o ponto anterior até cada parada.</small></div><span>{(form.steps ?? []).length} {(form.steps ?? []).length === 1 ? 'parada' : 'paradas'}</span></div>
             {!(form.steps ?? []).length && <div className="steps-empty"><strong>Sua aventura ainda não tem paradas.</strong><p>Adicione uma história, uma pausa ou um lugar especial ao caminho.</p></div>}
             {(form.steps ?? []).map((step, index) => {
-              const previousArrival = index === 0 ? new Date() : new Date(form.steps?.[index - 1]?.arrival_at ?? '')
+              const previousArrival = index === 0 ? new Date(currentTime) : new Date(form.steps?.[index - 1]?.arrival_at ?? '')
               return (
                 <article className="step-editor" key={step.id ?? index}>
                   <div className="step-editor-number">{String(index + 1).padStart(2, '0')}</div>
@@ -519,7 +664,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
                 id="adventure-arrival_at"
                 type="datetime-local"
                 required
-                min={toLocalDateTimeInput(new Date())}
+                min={toLocalDateTimeInput(new Date(currentTime))}
                 value={form.arrival_at ?? ''}
                 aria-invalid={fieldErrors.arrival_at ? true : undefined}
                 aria-describedby={fieldErrors.arrival_at ? 'adventure-arrival-at-error' : 'adventure-arrival-at-help'}
@@ -530,8 +675,8 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
             </div>
             {form.delivery_mode === 'real' && form.origin_location && form.destination_location ? <JourneyPreview origin={form.origin_location} destination={form.destination_location} steps={form.steps ?? []} finalDurationMinutes={form.final_duration_minutes ?? 0} /> : <p className="steps-empty">{form.delivery_mode === 'real' ? 'A prévia do mapa aparece quando origem e destino forem escolhidos diretamente.' : 'Locais lúdicos não usam mapa: a história aparece pelos nomes e descrições das paradas.'}</p>}
           </div>}
-        </section>
-        <fieldset className="journey-choice unlock-choice">
+        </div>
+        <fieldset className="journey-choice unlock-choice guided-unlock">
           <legend>Como o destinatário vai abrir a carta?</legend>
           <p className="field-help">Após a chegada, escolha como sua mensagem poderá ser revelada.</p>
           <label className={`journey-choice-option ${form.unlock_type === 'none' ? 'selected' : ''}`}>
@@ -558,6 +703,7 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
               <input id="unlock-hangman-word" required maxLength={120} value={form.unlock_password ?? ''} onChange={(event) => onFieldChange('unlock_password', event.target.value)} placeholder="Ex.: Nárnia" />
             </div>
           ) : null}
+          {fieldErrors.unlock_password && <FieldError messages={fieldErrors.unlock_password} />}
         </fieldset>
         {error && <p className="error-message" role="alert">{error}</p>}
         {fieldErrors.origin && <FieldError messages={fieldErrors.origin} />}
@@ -565,13 +711,76 @@ export function CreateDeliveryForm({ form, adventureEnabled, error, fieldErrors,
         {fieldErrors.steps && <FieldError messages={fieldErrors.steps} />}
         </div>
       </div>
+      {creationMode === 'guided' && guidedStep === guidedCreationStages.length - 1 && (
+        <div className="guided-review">
+          <article className="guided-letter-preview" aria-label="Prévia da carta">
+            <div className="guided-letter-preview-topline">
+              <span>✦ CARTA</span>
+              <button className="text-button" type="button" onClick={() => goToGuidedStep(0)}>
+                Editar carta
+              </button>
+            </div>
+            <p className="guided-letter-salutation">Para {form.recipient_name}</p>
+            <p className="guided-letter-message">{form.message}</p>
+            {form.sender_name?.trim() && (
+              <p className="guided-letter-signature">De <strong>{form.sender_name}</strong></p>
+            )}
+          </article>
+          <div className="guided-review-actions">
+            <button className="text-button" type="button" onClick={() => goToGuidedStep(1)}>
+              Editar entregador
+            </button>
+            <button className="text-button" type="button" onClick={() => goToGuidedStep(2)}>
+              Editar tipo de viagem
+            </button>
+            <button className="text-button" type="button" onClick={() => goToGuidedStep(3)}>
+              Editar percurso
+            </button>
+            <button className="text-button" type="button" onClick={() => goToGuidedStep(4)}>
+              Editar chegada
+            </button>
+            <button className="text-button" type="button" onClick={() => goToGuidedStep(5)}>
+              Editar abertura
+            </button>
+          </div>
+          <DeliverySummary
+            form={{ ...form, steps: adventureEnabled ? form.steps : [] }}
+            adventureEnabled={adventureEnabled}
+          />
+        </div>
+      )}
       <div className="mobile-review">
         <DeliverySummary form={{ ...form, steps: adventureEnabled ? form.steps : [] }} adventureEnabled={adventureEnabled} />
       </div>
-      <p>A mensagem será revelada ao final da viagem. Depois de enviar, compartilhe o link com o destinatário.</p>
-      <button className="button primary submit-button" type="submit" disabled={submitting}>
+      <p className={creationMode === 'guided' ? 'guided-final-note' : ''}>A mensagem será revelada ao final da viagem. Depois de enviar, compartilhe o link com o destinatário.</p>
+      {creationMode === 'guided' && (guidedStep < 2 || guidedStep === 6) && error && (
+        <p className="error-message" role="alert">{error}</p>
+      )}
+      {creationMode === 'guided' && navigationError && (
+        <p className="error-message" role="alert">{navigationError}</p>
+      )}
+      {creationMode === 'guided' && guidedStep < guidedCreationStages.length - 1 ? (
+        <div className="guided-navigation">
+          <button className="button secondary" type="button" disabled={guidedStep === 0} onClick={() => goToGuidedStep(guidedStep - 1)}>← Voltar</button>
+          <button
+            key="guided-continue"
+            className="button primary"
+            type="button"
+            onClick={(event) => {
+              event.preventDefault()
+              continueGuided()
+            }}
+          >
+            Continuar <span aria-hidden="true">→</span></button>
+        </div>
+      ) : (
+        <div className={creationMode === 'guided' ? 'guided-navigation' : ''}>
+          {creationMode === 'guided' && <button className="button secondary" type="button" onClick={() => goToGuidedStep(guidedStep - 1)}>← Voltar</button>}
+          <button key="submit-letter" className="button primary submit-button" type="submit" disabled={submitting}>
         {submitting ? 'Selando a carta…' : 'Enviar carta ✦'}
-      </button>
+          </button>
+        </div>
+      )}
     </form>
   )
 }

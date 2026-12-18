@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { ActiveMapDelivery } from '../src/services/api.ts'
+import type { ActiveMapDelivery } from '../src/domain/account/types.ts'
 import { activeMapPosition, activeMapRoute } from '../src/components/account/activeMapRoutes.ts'
 
 const delivery: ActiveMapDelivery = {

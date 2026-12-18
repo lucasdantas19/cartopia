@@ -55,3 +55,12 @@ test('invalid, incomplete and unsupported drafts are ignored', async () => {
   values.delete('cartopia.delivery-draft.v1.a.0')
   assert.equal(await store.read(), null)
 })
+
+test('accepts guided-flow draft stages while keeping legacy draft compatibility', () => {
+  const adventureDraft = { ...draft, flowVersion: 2 as const, stage: 4 }
+  assert.deepEqual(parseDraft(JSON.stringify(adventureDraft)), adventureDraft)
+  const currentDraft = { ...draft, flowVersion: 3 as const, stage: 4 }
+  assert.deepEqual(parseDraft(JSON.stringify(currentDraft)), currentDraft)
+  assert.deepEqual(parseDraft(JSON.stringify({ ...draft, stage: 2 })), { ...draft, stage: 2 })
+  assert.equal(parseDraft(JSON.stringify({ ...draft, stage: 4 })), null)
+})

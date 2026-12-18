@@ -1,7 +1,7 @@
 import { colors } from '../src/theme'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as Clipboard from 'expo-clipboard'
-import { Link, useLocalSearchParams, useRouter } from 'expo-router'
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import {
   ActivityIndicator,
   Image,
@@ -17,14 +17,14 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Linking from 'expo-linking'
-import { ApiError, fetchDelivery, fetchDeliveryChallenge, fetchRecipientShareLink, openDeliveryMessage, resetDeliveryChallenge, submitDeliveryChallenge } from '../src/api'
+import { ApiError, fetchDelivery, fetchRecipientShareLink, markDeliveryConfirmationViewed, openDeliveryMessage, resetDeliveryChallenge } from '../src/api'
 import { createDeliveryShareUrl, parseDeliveryLink, previewDeliveryShareUrl } from '../src/deepLinks'
 import { saveRecentDelivery } from '../src/recentDeliveries'
 import { webUrl } from '../src/config'
 import type { Delivery } from '../src/domain'
 import { DeliveryJourneyMap } from '../src/components/DeliveryJourneyMap'
 import { PlayfulJourney } from '../src/components/PlayfulJourney'
-import { HangmanLock } from '../src/components/HangmanLock'
+import { takeOpenedLetterForReturn } from '../src/correspondenceOpening'
 import { useSession } from '../src/context/SessionContext'
 import { arrivalLabel, deliveryProgressPercent, deliveryStatusLabel } from '../src/trackingDisplay'
 import { deliveryMapRoute } from '../src/trackingMap'
@@ -56,10 +56,6 @@ export default function TrackScreen() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [messageError, setMessageError] = useState('')
-  const [challenge, setChallenge] = useState<{ type: 'none' | 'password' | 'hangman'; solved: boolean; attemptsRemaining: number; pattern?: string; guessedLetters?: string[]; wrongLetters?: string[] } | null>(null)
-  const [challengeAnswer, setChallengeAnswer] = useState('')
-  const [challengeError, setChallengeError] = useState('')
-  const [challengeSubmitting, setChallengeSubmitting] = useState(false)
   const [resettingChallenge, setResettingChallenge] = useState(false)
   const [recentSaveError, setRecentSaveError] = useState('')
   const [openingMessage, setOpeningMessage] = useState(false)
@@ -110,6 +106,12 @@ export default function TrackScreen() {
     shareRequestId.current += 1
   }, [])
 
+  useFocusEffect(useCallback(() => {
+    if (typeof params.publicId !== 'string') return
+    const openedLetter = takeOpenedLetterForReturn(params.publicId)
+    if (openedLetter) setMessage(openedLetter.message)
+  }, [params.publicId]))
+
   useEffect(() => {
     const publicId = typeof params.publicId === 'string' ? params.publicId : undefined
     const token = accessToken
@@ -121,6 +123,11 @@ export default function TrackScreen() {
 
     return () => clearInterval(refresh)
   }, [delivery?.status, params.publicId, accessToken])
+
+  useEffect(() => {
+    if (params.fromAccount !== 'sender' || delivery?.status !== 'DELIVERED' || !params.publicId || !session?.token) return
+    void markDeliveryConfirmationViewed(params.publicId, session.token)
+  }, [delivery?.status, params.fromAccount, params.publicId, session?.token])
 
   useEffect(() => {
     const subscription = Linking.addEventListener('url', ({ url }) => {
@@ -183,6 +190,20 @@ export default function TrackScreen() {
     router.setParams({ publicId: parsed.publicId, token: parsed.token, fromAccount: '' })
   }
 
+  async function pasteLink() {
+    try {
+      const value = (await Clipboard.getStringAsync()).trim()
+      if (!parseDeliveryLink(value)) {
+        setError('A área de transferência não contém um link válido de acompanhamento.')
+        return
+      }
+      setLink(value)
+      setError('')
+    } catch {
+      setError('Não foi possível colar o link. Você pode inseri-lo manualmente.')
+    }
+  }
+
   async function revealMessage() {
     const publicId = typeof params.publicId === 'string' ? params.publicId : undefined
     const token = accessToken
@@ -193,15 +214,20 @@ export default function TrackScreen() {
     setMessageError('')
     try {
       const response = await openDeliveryMessage(publicId, token, Boolean(params.fromAccount))
-      if (messageRequestId.current === currentRequest) setMessage(response.data.message)
+      if (messageRequestId.current === currentRequest) {
+        setMessage(response.data.message)
+      }
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'DELIVERY_CHALLENGE_REQUIRED') {
-        try {
-          const response = await fetchDeliveryChallenge(publicId, token)
-          setChallenge({ type: response.data.type, solved: response.data.solved, attemptsRemaining: response.data.attempts_remaining, pattern: response.data.pattern, guessedLetters: response.data.guessed_letters, wrongLetters: response.data.wrong_letters })
-        } catch {
-          setChallengeError('Não foi possível carregar o desafio desta carta.')
-        }
+        router.push({
+          pathname: '/unlock/[publicId]',
+          params: {
+            publicId,
+            token,
+            method: delivery?.unlock_type === 'hangman' ? 'hangman' : 'password',
+            fromAccount: params.fromAccount ?? '',
+          },
+        })
         return
       }
       if (messageRequestId.current === currentRequest) {
@@ -210,25 +236,6 @@ export default function TrackScreen() {
     } finally {
       if (messageRequestId.current === currentRequest) setOpeningMessage(false)
     }
-  }
-
-  async function solveChallenge() {
-    if (!accessToken || !params.publicId || !challengeAnswer.trim()) return
-    setChallengeSubmitting(true)
-    setChallengeError('')
-    try {
-      const response = await submitDeliveryChallenge(String(params.publicId), accessToken, challengeAnswer.trim())
-      setChallenge((current) => current ? { ...current, solved: true, attemptsRemaining: response.data.attempts_remaining } : current)
-      await revealMessage()
-    } catch (caught) {
-      setChallengeError(caught instanceof ApiError ? caught.message : 'Não foi possível verificar a senha.')
-      if (caught instanceof ApiError) {
-        try {
-          const response = await fetchDeliveryChallenge(String(params.publicId), accessToken)
-          setChallenge((current) => current ? { ...current, attemptsRemaining: response.data.attempts_remaining, pattern: response.data.pattern, guessedLetters: response.data.guessed_letters, wrongLetters: response.data.wrong_letters } : current)
-        } catch { /* Keep the last known attempt count. */ }
-      }
-    } finally { setChallengeSubmitting(false) }
   }
 
   async function resetChallenge() {
@@ -352,7 +359,7 @@ export default function TrackScreen() {
       >
         <Link href="/" style={styles.back}>← Início</Link>
         <Text style={styles.eyebrow}>ACOMPANHE A VIAGEM</Text>
-        <Text style={styles.title}>A aventura da sua carta</Text>
+        <Text style={styles.title}>{delivery ? 'A aventura da sua carta' : 'Acompanhar carta'}</Text>
 
         {!delivery ? (
           <View style={styles.emptyCard}>
@@ -386,11 +393,18 @@ export default function TrackScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"
-                  onChangeText={setLink}
+                  onChangeText={(value) => { setLink(value); setError('') }}
                   placeholder="Cole o link aqui"
                   style={styles.input}
                   value={link}
                 />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void pasteLink()}
+                  style={styles.pasteButton}
+                >
+                  <Text style={styles.retryButtonText}>Colar link</Text>
+                </Pressable>
                 {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
                 <Pressable accessibilityRole="button" onPress={submit} style={styles.button}>
                   <Text style={styles.buttonText}>Abrir viagem</Text>
@@ -434,6 +448,15 @@ export default function TrackScreen() {
                   ? `Uma surpresa de ${delivery.sender_name} está nesta viagem.`
                   : 'Uma surpresa especial está nesta viagem.'}
               </Text>
+              {courier ? (
+                <View style={styles.courierCard}>
+                  <Image accessible={false} source={courier.image} style={styles.courierImage} />
+                  <View style={styles.courierInfo}>
+                    <Text style={styles.sectionEyebrow}>ENTREGADOR</Text>
+                    <Text style={styles.courierName}>{courier.name}</Text>
+                  </View>
+                </View>
+              ) : null}
               {viewMode === 'progress' ? (
                 <>
                   <View
@@ -555,17 +578,6 @@ export default function TrackScreen() {
               </View>
             ) : null}
 
-            {courier ? (
-              <View style={styles.courierCard}>
-                <Image accessible={false} source={courier.image} style={styles.courierImage} />
-                <View style={styles.courierInfo}>
-                  <Text style={styles.sectionEyebrow}>ENTREGADOR</Text>
-                  <Text style={styles.courierName}>{courier.name}</Text>
-                  <Text style={styles.courierDescription}>Levando esta surpresa até o destino.</Text>
-                </View>
-              </View>
-            ) : null}
-
             {delivery.access_role === 'recipient' && delivery.status !== 'DELIVERED' && !message ? (
               <View style={styles.waitingCard}>
                 <Text style={styles.waitingTitle}>
@@ -576,45 +588,6 @@ export default function TrackScreen() {
                 </Text>
               </View>
             ) : null}
-            {delivery.access_role === 'recipient' && challenge && !challenge.solved ? (
-              <View style={styles.challengeCard}>
-                <Text style={styles.sectionEyebrow}>DESAFIO DA CARTA</Text>
-                <Text style={styles.challengeTitle}>{challenge.type === 'hangman' ? 'Descubra a palavra' : 'Qual é a senha?'}</Text>
-                <Text style={styles.challengeDescription}>{challenge.type === 'hangman' ? 'Escolha uma letra por vez para revelar a palavra secreta.' : 'Peça ao remetente a senha para abrir esta mensagem.'}</Text>
-                {challenge.type === 'hangman' && challenge.pattern ? <Text style={styles.hangmanPattern}>{challenge.pattern}</Text> : null}
-                {challenge.type === 'hangman' ? <HangmanLock wrongCount={challenge.wrongLetters?.length ?? 0} /> : null}
-                {challenge.type === 'hangman' && challenge.guessedLetters?.length ? (
-                  <View style={styles.hangmanAttempts}>
-                    <Text style={styles.challengeDescription}>Letras tentadas</Text>
-                    <View style={styles.hangmanLetters}>
-                      {challenge.guessedLetters.map((letter) => <Text key={letter} style={[styles.hangmanLetter, challenge.wrongLetters?.includes(letter) ? styles.hangmanWrongLetter : styles.hangmanCorrectLetter]}>{letter}</Text>)}
-                    </View>
-                  </View>
-                ) : null}
-                <TextInput
-                  accessibilityLabel={challenge.type === 'hangman' ? 'Letra da forca' : 'Senha da carta'}
-                  autoCapitalize="none"
-                  editable={!challengeSubmitting && challenge.attemptsRemaining > 0}
-                  onChangeText={setChallengeAnswer}
-                  maxLength={challenge.type === 'hangman' ? 1 : 120}
-                  placeholder={challenge.type === 'hangman' ? 'Letra' : 'Digite a senha'}
-                  secureTextEntry={challenge.type !== 'hangman'}
-                  style={styles.input}
-                  value={challengeAnswer}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={challengeSubmitting || !challengeAnswer.trim() || challenge.attemptsRemaining === 0}
-                  onPress={() => void solveChallenge()}
-                  style={styles.button}
-                >
-                  <Text style={styles.buttonText}>{challengeSubmitting ? 'Verificando…' : 'Desbloquear carta'}</Text>
-                </Pressable>
-                <Text style={styles.challengeDescription}>{challenge.attemptsRemaining > 0 ? `${challenge.attemptsRemaining} tentativa(s) restante(s).` : 'Limite de tentativas atingido.'}</Text>
-                {challengeError ? <Text accessibilityRole="alert" style={styles.error}>{challengeError}</Text> : null}
-              </View>
-            ) : null}
-
             {delivery.access_role === 'recipient' && delivery.status === 'DELIVERED' && !message ? (
               <View style={styles.revealCard}>
                 <Text style={styles.revealTitle}>A carta chegou ✦</Text>
@@ -831,6 +804,13 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingHorizontal: 14,
   },
+  pasteButton: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingRight: 16,
+  },
   error: {
     color: '#b42318',
     fontSize: 14,
@@ -1043,26 +1023,26 @@ const styles = StyleSheet.create({
   },
   courierCard: {
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
+    backgroundColor: colors.sand,
+    borderRadius: 14,
     flexDirection: 'row',
-    marginTop: 16,
-    padding: 16,
+    marginTop: 14,
+    padding: 10,
   },
   courierImage: {
-    borderRadius: 34,
-    height: 68,
-    marginRight: 14,
-    width: 68,
+    borderRadius: 24,
+    height: 48,
+    marginRight: 12,
+    width: 48,
   },
   courierInfo: {
     flex: 1,
   },
   courierName: {
     color: colors.ink,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
-    marginTop: 5,
+    marginTop: 2,
   },
   courierDescription: {
     color: colors.muted,
@@ -1233,38 +1213,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 30,
   },
-  challengeCard: {
-    backgroundColor: '#fffdfb',
-    borderColor: colors.line,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginTop: 16,
-    padding: 20,
-  },
-  challengeTitle: {
-    color: colors.ink,
-    fontSize: 22,
-    fontWeight: '800',
-    marginTop: 8,
-  },
-  challengeDescription: {
-    color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 8,
-  },
-  hangmanPattern: {
-    color: colors.primary,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: 3,
-    marginTop: 16,
-  },
-  hangmanAttempts: { marginTop: 14 },
-  hangmanLetters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7 },
-  hangmanLetter: { alignItems: 'center', borderRadius: 6, fontSize: 14, fontWeight: '800', paddingHorizontal: 9, paddingVertical: 7 },
-  hangmanCorrectLetter: { backgroundColor: '#e6f4eb', color: '#24724b' },
-  hangmanWrongLetter: { backgroundColor: '#fae8e6', color: '#a33b35' },
   refreshButton: {
     alignItems: 'center',
     justifyContent: 'center',

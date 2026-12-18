@@ -8,6 +8,20 @@ import type {
   AdminUserDetails,
   AdminUserSummary,
 } from '../domain/delivery/types'
+import type {
+  AccountDelivery,
+  AccountPages,
+  ActiveMapDelivery,
+  AuthUser,
+  DeliveryPreference,
+  DeliverySettings,
+  IncomingDelivery,
+  PaginationMeta,
+  RecipientDeliveryOptions,
+  SavedLocation,
+  SavedRecipient,
+  TrackedDelivery,
+} from '../domain/account/types'
 import { resolveApiBaseUrl } from '../config/runtimeConfig.ts'
 import { shouldExpireAccountSession } from './accountSession.ts'
 
@@ -67,32 +81,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return payload as T
 }
 
-export interface AuthUser { id: number; name: string; email: string }
-export interface DeliverySettings { allow_contact_delivery: boolean }
-export interface DeliveryPreference { id: number; sender: { id: number; name: string; email: string }; location: { id: number; name: string; label: string } }
-export interface RecipientDeliveryOptions { available: boolean; recipient_name: string | null; recipient_default_available: boolean; contact_preference_available: boolean }
-export interface SavedLocation { id: number; name: string; label: string; latitude: number; longitude: number; is_default: boolean }
-export interface SavedRecipient { id: number; name: string; email: string | null; nickname: string | null }
-export interface AccountDelivery { public_id: string; recipient_name: string; recipient_email: string | null; origin: string; destination: string; status: string; progress: number; starts_at: string; arrives_at: string }
-export interface IncomingDelivery { public_id: string; sender_name: string | null; recipient_name: string; origin: string; destination: string; status: string; progress: number; arrives_at: string; opened_at: string | null }
-export interface TrackedDelivery { id: number; public_id: string; label: string | null; role: 'sender' | 'recipient'; recipient_name: string; origin: string; destination: string; status: string; progress: number; arrives_at: string }
-export interface PaginationMeta { total: number; per_page: number; current_page: number; last_page: number }
-export type AccountListKey = 'deliveries' | 'locations' | 'recipients' | 'trackedDeliveries' | 'unopenedDeliveries' | 'openedLetters' | 'deliveryPreferences'
-export type AccountPages = Partial<Record<AccountListKey, number>>
-export interface ActiveMapDelivery {
-  public_id: string
-  recipient_name: string
-  courier: string
-  origin: string
-  destination: string
-  origin_location: { label: string; latitude: number; longitude: number } | null
-  destination_location: { label: string; latitude: number; longitude: number } | null
-  starts_at: string
-  arrives_at: string
-  status: 'IN_TRANSIT'
-  progress: number
-}
-
 export function register(input: { name: string; email: string; password: string }) {
   return request<{ data: AuthUser; token: string }>('/auth/register', { method: 'POST', body: JSON.stringify(input) })
 }
@@ -105,19 +93,19 @@ export function logout() {
   return request<{ data: { logged_out: boolean } }>('/auth/logout', { method: 'POST' })
 }
 
-function accountListPath(path: string, page: number) {
-  return `${path}?page=${page}&per_page=5`
-}
-
-function accountListPathWithParams(path: string, page: number, params: Record<string, string>) {
-  const searchParams = new URLSearchParams({ page: String(page), per_page: '5', ...params })
+function withQuery(path: string, params: Record<string, string | number>) {
+  const searchParams = new URLSearchParams(
+    Object.entries(params).map(([key, value]) => [key, String(value)]),
+  )
   return `${path}?${searchParams.toString()}`
 }
 
+function accountListPath(path: string, page: number, params: Record<string, string> = {}) {
+  return withQuery(path, { page, per_page: 5, ...params })
+}
+
 export function fetchAccount(pages: AccountPages = {}, recipientSearch = '') {
-  const recipientsPath = recipientSearch.trim()
-    ? accountListPathWithParams('/account/recipients', pages.recipients ?? 1, { search: recipientSearch.trim() })
-    : accountListPath('/account/recipients', pages.recipients ?? 1)
+  const recipientsPath = accountListPath('/account/recipients', pages.recipients ?? 1, recipientSearch.trim() ? { search: recipientSearch.trim() } : {})
 
   return Promise.all([
     request<{ data: AuthUser }>('/auth/me'),
@@ -137,7 +125,7 @@ export function fetchRecipientDeliveries(recipient: { name: string; email: strin
   if (recipient.email) params.recipient_email = recipient.email
 
   return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(
-    accountListPathWithParams('/account/deliveries', page, params),
+    accountListPath('/account/deliveries', page, params),
   )
 }
 
@@ -145,11 +133,21 @@ export function fetchActiveMapDeliveries() {
   return request<{ data: ActiveMapDelivery[] }>('/account/active-map-deliveries')
 }
 
+async function fetchAllSavedRecipients(): Promise<SavedRecipient[]> {
+  const firstPage = await request<{ data: SavedRecipient[]; meta: PaginationMeta }>('/account/recipients?page=1&per_page=20')
+  const pages = Array.from({ length: Math.max(0, firstPage.meta.last_page - 1) }, (_, index) => index + 2)
+  const remainingPages = await Promise.all(
+    pages.map((page) => request<{ data: SavedRecipient[] }>('/account/recipients?page=' + page + '&per_page=20')),
+  )
+
+  return [firstPage.data, ...remainingPages.map((response) => response.data)].flat()
+}
+
 export function fetchSavedItems() {
   return Promise.all([
     request<{ data: SavedLocation[] }>('/account/locations?per_page=20'),
-    request<{ data: SavedRecipient[] }>('/account/recipients?per_page=20'),
-  ]).then(([locations, recipients]) => ({ locations: locations.data, recipients: recipients.data }))
+    fetchAllSavedRecipients(),
+  ]).then(([locations, recipients]) => ({ locations: locations.data, recipients }))
 }
 
 export async function fetchAllSavedLocations(): Promise<SavedLocation[]> {

@@ -1,4 +1,3 @@
-import { colors, displayFont } from '../../src/theme'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useFocusEffect, useRouter } from 'expo-router'
 import {
@@ -14,53 +13,106 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   ApiError,
+  fetchActiveMapDeliveries,
   fetchAccountDeliveries,
   fetchIncomingDeliveries,
+  fetchNotificationCounts,
 } from '../../src/api'
 import { useSession } from '../../src/context/SessionContext'
-import type { AccountDelivery } from '../../src/domain'
-import { deliveryProgressPercent, deliveryStatusLabel } from '../../src/trackingDisplay'
+import type { ActiveMapDelivery, AccountDelivery } from '../../src/domain'
+import { localNotificationCounts } from '../../src/homeNotificationCounts'
+import { prioritizeHomeJourneys } from '../../src/homeJourneys'
+import { notificationBadgeText } from '../../src/notificationBadge'
+import { arrivalLabel, deliveryProgressPercent } from '../../src/trackingDisplay'
 import {
   listRecentDeliveries,
   type RecentDelivery,
 } from '../../src/recentDeliveries'
+import { colors, fontFamilies, radii, spacing } from '../../src/theme'
+import { CartopiaHeader } from '../../src/components/CartopiaHeader'
+import { TabIcon } from '../../src/components/TabIcon'
+import { LetterIllustration } from '../../src/components/LetterIllustration'
+import { Button, Card, CountBadge } from '../../src/components/ui'
 
-type ActivityCardProps = {
-  delivery: AccountDelivery
-  kind: 'incoming' | 'sent'
+type ShortcutKind = 'mailbox' | 'delivery' | 'tracking'
+
+type ShortcutCardProps = {
+  kind: ShortcutKind
+  title: string
+  description: string
+  count?: number
+  onPress: () => void
+}
+
+function ShortcutCard({ kind, title, description, count = 0, onPress }: ShortcutCardProps) {
+  const icon = kind === 'mailbox' ? 'letter' : kind === 'tracking' ? 'map' : 'delivery'
+  const iconColor = kind === 'delivery' ? colors.cyan : colors.primary
+  const iconBackground = kind === 'delivery' ? colors.cyanTint : colors.sand
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `${title}, ${count} não visualizadas` : title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.shortcutPressable, pressed && styles.pressed]}
+    >
+      <Card style={styles.shortcutCard}>
+        <View style={[styles.shortcutIcon, { backgroundColor: iconBackground }]}>
+          <TabIcon name={icon} color={iconColor} />
+        </View>
+        <View style={styles.shortcutCopy}>
+          <Text numberOfLines={1} style={styles.shortcutTitle}>{title}</Text>
+          <Text numberOfLines={2} style={styles.shortcutDescription}>{description}</Text>
+        </View>
+        {count > 0 ? (
+          <CountBadge count={count} accessibilityLabel={`${count} ${title.toLowerCase()} não visualizadas`} />
+        ) : (
+          <Text accessibilityElementsHidden style={styles.shortcutChevron}>›</Text>
+        )}
+      </Card>
+    </Pressable>
+  )
+}
+
+type JourneyPreviewProps = {
+  delivery: ActiveMapDelivery
   onOpen: () => void
 }
 
-function ActivityCard({ delivery, kind, onOpen }: ActivityCardProps) {
-  const title = kind === 'incoming'
-    ? delivery.sender_name
-      ? `De ${delivery.sender_name} para você`
-      : 'Uma mensagem para você'
-    : `Para ${delivery.recipient_name}`
+function JourneyPreview({ delivery, onOpen }: JourneyPreviewProps) {
+  const progress = deliveryProgressPercent(delivery.progress)
+  const arrival = arrivalLabel(delivery.arrives_at)
 
   return (
-    <View style={styles.activityCard}>
-      <View style={styles.activityTopline}>
-        <Text style={styles.activityStatus}>{deliveryStatusLabel(delivery.status)}</Text>
-        <Text style={styles.activityProgress}>
-          {deliveryProgressPercent(delivery.progress)}%
-        </Text>
-      </View>
-      <Text style={styles.activityTitle}>{title}</Text>
-      <Text numberOfLines={2} style={styles.activityRoute}>
-        {delivery.origin} → {delivery.destination}
-      </Text>
-      <Pressable
-        accessibilityLabel={`${kind === 'incoming' && delivery.status === 'DELIVERED' ? 'Abrir carta' : 'Acompanhar viagem'} ${title.toLowerCase()}`}
-        accessibilityRole="button"
-        onPress={onOpen}
-        style={styles.activityOpen}
-      >
-        <Text style={styles.activityOpenText}>
-          {kind === 'incoming' && delivery.status === 'DELIVERED' ? 'Abrir carta' : 'Acompanhar viagem'}
-        </Text>
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityLabel={`Acompanhar carta para ${delivery.recipient_name}, chegada prevista ${arrival ?? 'indisponível'}`}
+      accessibilityRole="button"
+      onPress={onOpen}
+      style={({ pressed }) => [styles.journeyPressable, pressed && styles.pressed]}
+    >
+      <Card style={styles.journeyCard}>
+        <View style={styles.journeyTopline}>
+          <View style={styles.journeyIcon}>
+            <TabIcon name="delivery" color={colors.primary} />
+          </View>
+          <View style={styles.journeyCopy}>
+            <Text numberOfLines={1} style={styles.journeyTitle}>Para {delivery.recipient_name}</Text>
+            <Text numberOfLines={1} style={styles.journeyArrival}>
+              {arrival ? `Chegada prevista: ${arrival}` : 'Em jornada'}
+            </Text>
+          </View>
+          <Text style={styles.journeyPercent}>{progress}%</Text>
+        </View>
+        <View
+          accessibilityLabel={`Progresso da jornada: ${progress}%`}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: 100, now: progress }}
+          style={styles.progressTrack}
+        >
+          <View style={[styles.progressValue, { width: `${progress}%` }]} />
+        </View>
+      </Card>
+    </Pressable>
   )
 }
 
@@ -72,6 +124,9 @@ export default function HomeScreen() {
   const [recentError, setRecentError] = useState('')
   const [sent, setSent] = useState<AccountDelivery[]>([])
   const [incoming, setIncoming] = useState<AccountDelivery[]>([])
+  const [journeys, setJourneys] = useState<ActiveMapDelivery[]>([])
+  const [incomingCount, setIncomingCount] = useState(0)
+  const [sentCount, setSentCount] = useState(0)
   const [accountLoading, setAccountLoading] = useState(true)
   const [accountRefreshing, setAccountRefreshing] = useState(false)
   const [accountError, setAccountError] = useState('')
@@ -79,7 +134,12 @@ export default function HomeScreen() {
   const accountRequestId = useRef(0)
 
   const loadAccount = useCallback(async (showRefresh = false) => {
-    if (!session) return
+    if (!session) {
+      setIncomingCount(0)
+      setSentCount(0)
+      setAccountLoading(false)
+      return
+    }
 
     const currentRequest = ++accountRequestId.current
     if (loadedToken.current !== session.token) setAccountLoading(true)
@@ -87,14 +147,29 @@ export default function HomeScreen() {
     setAccountError('')
 
     try {
-      const [sentResponse, incomingResponse] = await Promise.all([
-        fetchAccountDeliveries(session.token),
-        fetchIncomingDeliveries(session.token),
+      const [sentResponse, incomingResponse, journeysResponse] = await Promise.all([
+        fetchAccountDeliveries(session.token, 1, 20),
+        fetchIncomingDeliveries(session.token, 1, 20),
+        fetchActiveMapDeliveries(session.token),
       ])
       if (accountRequestId.current !== currentRequest) return
 
       setSent(sentResponse.data)
       setIncoming(incomingResponse.data)
+      setJourneys(journeysResponse.data)
+
+      try {
+        const counts = await fetchNotificationCounts(session.token)
+        if (accountRequestId.current !== currentRequest) return
+        setIncomingCount(counts.data.incoming)
+        setSentCount(counts.data.sent)
+      } catch {
+        if (accountRequestId.current !== currentRequest) return
+        const fallbackCounts = localNotificationCounts(incomingResponse.data, sentResponse.data)
+        setIncomingCount(fallbackCounts.incoming)
+        setSentCount(fallbackCounts.sent)
+      }
+
       loadedToken.current = session.token
     } catch (caught) {
       if (accountRequestId.current === currentRequest) {
@@ -133,20 +208,6 @@ export default function HomeScreen() {
     }
   }, [loadAccount]))
 
-  function openIncoming(publicId: string) {
-    router.push({
-      pathname: '/track',
-      params: { publicId, fromAccount: 'recipient' },
-    })
-  }
-
-  function openSent(publicId: string) {
-    router.push({
-      pathname: '/track',
-      params: { publicId, fromAccount: 'sender' },
-    })
-  }
-
   function openRecent(delivery: RecentDelivery) {
     router.push({
       pathname: '/track',
@@ -154,9 +215,8 @@ export default function HomeScreen() {
     })
   }
 
-  if (loading) return <ActivityIndicator style={styles.centered} color="#7c3aed" />
+  if (loading) return <ActivityIndicator style={styles.centered} color={colors.primary} />
 
-  const firstName = session?.user.name.trim().split(/\s+/)[0] || 'por aqui'
   const showAccountContent = loadedToken.current === session?.token
   const localOnlyRecent = session && showAccountContent
     ? recent.filter((delivery) => {
@@ -164,6 +224,7 @@ export default function HomeScreen() {
       return !accountDeliveries.some((item) => item.public_id === delivery.publicId)
     })
     : recent
+  const upcomingJourneys = prioritizeHomeJourneys(journeys, 3)
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -176,158 +237,142 @@ export default function HomeScreen() {
               void loadAccount(true)
               void loadRecent()
             }}
-            tintColor="#7c3aed"
+            tintColor={colors.primary}
           />
         ) : undefined}
       >
-        <Text style={styles.eyebrow}>CARTOPIA</Text>
-        <Text style={styles.title}>
-          {session ? `Olá, ${firstName}.` : 'Toda mensagem pode virar uma aventura.'}
-        </Text>
-        <Text style={styles.body}>
-          {session
-            ? 'Suas viagens e mensagens recebidas, sempre por perto.'
-            : 'Crie uma surpresa ou acompanhe uma entrega pelo link que você recebeu.'}
-        </Text>
+        <CartopiaHeader />
 
         {sessionExpired ? (
-          <View style={styles.errorPanel}>
+          <Card style={styles.errorCard}>
             <Text accessibilityRole="alert" style={styles.errorText}>
               Sua sessão terminou. Entre novamente para ver suas viagens e mensagens.
             </Text>
             <Link href="/auth" style={styles.retryText}>Entrar novamente</Link>
-          </View>
+          </Card>
         ) : null}
 
-        <Link href="/create" asChild>
-          <Pressable accessibilityRole="button" style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>
-              {session ? 'Criar nova entrega' : 'Criar uma entrega'}
-            </Text>
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroEyebrow}>CARTOPIA</Text>
+              <Text accessibilityRole="header" style={styles.heroTitle}>Uma carta, uma jornada.</Text>
+            </View>
+            <LetterIllustration size={104} />
+          </View>
+          <Text style={styles.heroDescription}>Escreva uma mensagem e envie uma surpresa em viagem.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/create')}
+            style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]}
+          >
+            <TabIcon name="plus" color={colors.surface} />
+            <Text style={styles.heroButtonText}>Criar nova carta</Text>
           </Pressable>
-        </Link>
-        <Link href="/track" asChild>
-          <Pressable accessibilityRole="button" style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>Acompanhar pelo link</Text>
-          </Pressable>
-        </Link>
+        </View>
+
+        <Text accessibilityRole="header" style={styles.shortcutsHeading}>Acessos rápidos</Text>
+        <View style={styles.shortcutList}>
+          <ShortcutCard
+            kind="mailbox"
+            title="Caixa Postal"
+            description="Suas cartas recebidas"
+            count={session ? incomingCount : 0}
+            onPress={() => router.push('/received')}
+          />
+          <ShortcutCard
+            kind="delivery"
+            title="Envios"
+            description="Acompanhe suas cartas enviadas"
+            count={session ? sentCount : 0}
+            onPress={() => router.push('/sent')}
+          />
+          <ShortcutCard
+            kind="tracking"
+            title="Acompanhar carta"
+            description="Abra um link recebido, sem precisar de conta"
+            onPress={() => router.push('/track')}
+          />
+        </View>
 
         {session ? (
           <View style={styles.accountSection}>
             {accountError ? (
-              <View style={styles.errorPanel}>
-                <Text accessibilityRole="alert" style={styles.errorText}>
-                  {accountError}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void loadAccount(true)}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryText}>Tentar novamente</Text>
-                </Pressable>
-              </View>
+              <Card style={styles.errorCard}>
+                <Text accessibilityRole="alert" style={styles.errorText}>{accountError}</Text>
+                <Button onPress={() => void loadAccount(true)} variant="tertiary" style={styles.retryButton}>
+                  Tentar novamente
+                </Button>
+              </Card>
             ) : null}
 
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Cartas em jornada</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ver mapa"
+                onPress={() => router.push('/map')}
+                style={styles.mapLink}
+              >
+                <TabIcon name="map" color={colors.primary} />
+                <Text style={styles.viewAll}>Ver mapa</Text>
+              </Pressable>
+            </View>
+
             {accountLoading ? (
-              <View style={styles.accountLoadingCard}>
-                <ActivityIndicator color="#7c3aed" />
-                <Text style={styles.accountLoadingText}>Buscando suas viagens…</Text>
-              </View>
+              <Card style={styles.accountLoadingCard}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.accountLoadingText}>Procurando cartas em trânsito…</Text>
+              </Card>
+            ) : showAccountContent && upcomingJourneys.length > 0 ? (
+              upcomingJourneys.map((delivery) => (
+                <JourneyPreview
+                  key={delivery.public_id}
+                  delivery={delivery}
+                  onOpen={() => router.push('/map')}
+                />
+              ))
             ) : showAccountContent ? (
-              <>
-                <View style={styles.overviewRow}>
-                  <View style={styles.overviewCard}>
-                    <Text style={styles.overviewNumber}>{incoming.length}</Text>
-                    <Text style={styles.overviewLabel}>recebidas</Text>
-                  </View>
-                  <View style={styles.overviewCard}>
-                    <Text style={styles.overviewNumber}>{sent.length}</Text>
-                    <Text style={styles.overviewLabel}>envios</Text>
-                  </View>
-                </View>
-
-                <View style={styles.sectionHeading}>
-                  <Text style={styles.sectionTitle}>Para você</Text>
-                  <Link
-                    href={{ pathname: '/journeys', params: { section: 'incoming' } }}
-                    style={styles.viewAll}
-                  >
-                    Ver todas →
-                  </Link>
-                </View>
-                {incoming.length === 0 ? (
-                  <Text style={styles.emptyText}>
-                    Quando alguém enviar uma mensagem para o seu e-mail, ela aparecerá aqui.
-                  </Text>
-                ) : incoming.slice(0, 2).map((delivery) => (
-                  <ActivityCard
-                    key={delivery.public_id}
-                    delivery={delivery}
-                    kind="incoming"
-                    onOpen={() => openIncoming(delivery.public_id)}
-                  />
-                ))}
-
-                <View style={styles.sectionHeading}>
-                  <Text style={styles.sectionTitle}>Seus envios</Text>
-                  <Link
-                    href={{ pathname: '/journeys', params: { section: 'sent' } }}
-                    style={styles.viewAll}
-                  >
-                    Ver todos →
-                  </Link>
-                </View>
-                {sent.length === 0 ? (
-                  <Text style={styles.emptyText}>
-                    Sua próxima entrega aparecerá aqui para você acompanhar.
-                  </Text>
-                ) : sent.slice(0, 2).map((delivery) => (
-                  <ActivityCard
-                    key={delivery.public_id}
-                    delivery={delivery}
-                    kind="sent"
-                    onOpen={() => openSent(delivery.public_id)}
-                  />
-                ))}
-              </>
+              <Card style={styles.emptyCard}>
+                <Text style={styles.emptyText}>
+                  Nenhuma carta em trânsito por enquanto. As próximas jornadas aparecem aqui.
+                </Text>
+              </Card>
             ) : null}
           </View>
         ) : null}
 
-        {Platform.OS !== 'web' && (
-          localOnlyRecent.length > 0 || recentLoading || recentError
-        ) ? (
+        {Platform.OS !== 'web' && (localOnlyRecent.length > 0 || recentLoading || recentError) ? (
           <View style={styles.recentSection}>
             <View style={styles.sectionHeading}>
               <Text style={styles.sectionTitle}>Neste celular</Text>
-              <Link
-                href={{
-                  pathname: '/journeys',
-                  params: { section: localOnlyRecent[0]?.role === 'recipient' ? 'incoming' : 'sent' },
-                }}
-                style={styles.viewAll}
-              >
-                Ver todas →
-              </Link>
+              {localOnlyRecent.length > 0 ? (
+                <Link
+                  href={{
+                    pathname: '/journeys',
+                    params: { section: localOnlyRecent[0]?.role === 'recipient' ? 'incoming' : 'sent' },
+                  }}
+                  style={styles.viewAll}
+                >
+                  Ver todas →
+                </Link>
+              ) : null}
             </View>
             <Text style={styles.sectionDescription}>
               As últimas cinco entregas criadas ou abertas por link ficam salvas neste aparelho.
             </Text>
 
-            {recentLoading ? (
-              <ActivityIndicator color="#7c3aed" style={styles.recentLoading} />
-            ) : null}
+            {recentLoading ? <ActivityIndicator color={colors.primary} style={styles.recentLoading} /> : null}
             {recentError ? (
-              <View style={styles.errorPanel}>
+              <Card style={styles.errorCard}>
                 <Text accessibilityRole="alert" style={styles.errorText}>{recentError}</Text>
-                <Pressable accessibilityRole="button" onPress={() => void loadRecent()}>
-                  <Text style={styles.retryText}>Tentar novamente</Text>
-                </Pressable>
-              </View>
+                <Button onPress={() => void loadRecent()} variant="tertiary" style={styles.retryButton}>
+                  Tentar novamente
+                </Button>
+              </Card>
             ) : null}
             {localOnlyRecent.slice(0, 2).map((delivery) => (
-              <View key={delivery.publicId} style={styles.recentCard}>
+              <Card key={delivery.publicId} style={styles.recentCard}>
                 <Text style={styles.recentEyebrow}>
                   {delivery.role === 'recipient' ? 'CARTA RECEBIDA' : 'CARTA PARA'}
                 </Text>
@@ -337,15 +382,10 @@ export default function HomeScreen() {
                 <Text numberOfLines={2} style={styles.recentRoute}>
                   {delivery.origin} → {delivery.destination}
                 </Text>
-                <Pressable
-                  accessibilityLabel={`Acompanhar entrega para ${delivery.recipientName}`}
-                  accessibilityRole="button"
-                  onPress={() => openRecent(delivery)}
-                  style={styles.openButton}
-                >
-                  <Text style={styles.openButtonText}>Acompanhar</Text>
-                </Pressable>
-              </View>
+                <Button onPress={() => openRecent(delivery)} style={styles.recentAction}>
+                  Acompanhar
+                </Button>
+              </Card>
             ))}
           </View>
         ) : null}
@@ -360,239 +400,283 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    backgroundColor: colors.background,
     flexGrow: 1,
-    padding: 24,
-    paddingBottom: 44,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
   },
   centered: {
     flex: 1,
   },
-  eyebrow: {
-    color: colors.primary,
-    fontWeight: '800',
-    letterSpacing: 2,
-    marginBottom: 14,
-    marginTop: 12,
+  hero: {
+    backgroundColor: colors.sand,
+    borderColor: colors.borderDefault,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    marginBottom: spacing.lg,
+    padding: spacing.lg,
   },
-  title: { fontFamily: displayFont,
+  heroTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  heroCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroEyebrow: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.bold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+  },
+  heroTitle: {
     color: colors.ink,
-    fontSize: 34,
-    fontWeight: '800',
-    lineHeight: 40,
+    fontFamily: fontFamilies.bold,
+    fontSize: 25,
+    lineHeight: 31,
+    marginTop: spacing.xs,
   },
-  body: {
+  heroDescription: {
     color: colors.muted,
-    fontSize: 16,
-    lineHeight: 24,
-    marginBottom: 24,
-    marginTop: 14,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    lineHeight: 21,
+    marginBottom: spacing.md,
+    marginTop: spacing.sm,
   },
-  primaryButton: {
+  heroButton: {
     alignItems: 'center',
     backgroundColor: colors.primary,
-    borderRadius: 14,
+    borderRadius: radii.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
     justifyContent: 'center',
-    minHeight: 50,
-    paddingHorizontal: 16,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
   },
-  primaryButtonText: {
-    color: '#ffffff',
+  heroButtonText: {
+    color: colors.surface,
+    fontFamily: fontFamilies.bold,
     fontSize: 16,
-    fontWeight: '700',
   },
-  secondaryButton: {
+  shortcutsHeading: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 18,
+    marginBottom: spacing.sm,
+  },
+  shortcutList: {
+    gap: spacing.sm,
+  },
+  shortcutPressable: {
+    borderRadius: radii.lg,
+  },
+  shortcutCard: {
     alignItems: 'center',
-    borderColor: colors.line,
-    borderRadius: 14,
-    borderWidth: 1,
-    justifyContent: 'center',
-    minHeight: 50,
-    marginTop: 10,
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 72,
+    padding: spacing.md,
   },
-  secondaryButtonText: {
-    color: colors.primary,
-    fontSize: 16,
-    fontWeight: '700',
+  shortcutIcon: {
+    alignItems: 'center',
+    borderRadius: radii.md,
+    flexShrink: 0,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  shortcutCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  shortcutTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 17,
+    lineHeight: 23,
+  },
+  shortcutDescription: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  shortcutChevron: {
+    color: colors.muted,
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   accountSection: {
-    marginTop: 28,
-  },
-  accountLoadingCard: {
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    gap: 12,
-    padding: 24,
-  },
-  accountLoadingText: {
-    color: colors.muted,
-    fontSize: 15,
-  },
-  overviewRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 28,
-  },
-  overviewCard: {
-    backgroundColor: '#f0eafa',
-    borderRadius: 16,
-    flex: 1,
-    padding: 16,
-  },
-  overviewNumber: {
-    color: colors.ink,
-    fontSize: 25,
-    fontWeight: '800',
-  },
-  overviewLabel: {
-    color: colors.muted,
-    fontSize: 14,
-    marginTop: 3,
+    marginTop: spacing.md,
   },
   sectionHeading: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 14,
-    marginTop: 8,
-  },
-  viewAll: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  activityCard: {
-    backgroundColor: '#ffffff',
-    borderColor: '#eee8f7',
-    borderRadius: 18,
-    borderWidth: 1,
-    marginBottom: 12,
-    padding: 18,
-  },
-  activityTopline: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  activityStatus: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  activityProgress: {
-    color: colors.ink,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  activityTitle: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 8,
-  },
-  activityRoute: {
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 6,
-  },
-  activityOpen: {
-    alignItems: 'center',
-    borderColor: colors.line,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: 'center',
-    marginTop: 14,
-    minHeight: 44,
-  },
-  activityOpenText: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  recentSection: {
-    marginTop: 34,
+    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
+    minHeight: 26,
   },
   sectionTitle: {
     color: colors.ink,
-    fontSize: 22,
-    fontWeight: '800',
+    fontFamily: fontFamilies.bold,
+    fontSize: 17,
+    lineHeight: 23,
+  },
+  mapLink: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingLeft: spacing.sm,
+  },
+  viewAll: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+  },
+  journeyPressable: {
+    borderRadius: radii.lg,
+    marginBottom: spacing.sm,
+  },
+  journeyCard: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  journeyTopline: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  journeyIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.sand,
+    borderRadius: radii.sm,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  journeyCopy: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  journeyTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  journeyArrival: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  journeyPercent: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.bold,
+    fontSize: 13,
+  },
+  progressTrack: {
+    backgroundColor: colors.sand,
+    borderRadius: radii.pill,
+    height: 6,
+    marginLeft: 44,
+    overflow: 'hidden',
+  },
+  progressValue: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    height: '100%',
+  },
+  accountLoadingCard: {
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  accountLoadingText: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+  },
+  emptyCard: {
+    padding: spacing.lg,
+  },
+  emptyText: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  recentSection: {
+    marginTop: spacing.lg,
   },
   sectionDescription: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 21,
-    marginBottom: 16,
-    marginTop: 5,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: spacing.md,
   },
   recentLoading: {
-    marginVertical: 18,
-  },
-  errorPanel: {
-    backgroundColor: '#fff3d6',
-    borderRadius: 14,
-    padding: 16,
-  },
-  retryButton: {
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  errorText: {
-    color: '#b42318',
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  retryText: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 12,
-  },
-  emptyText: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 21,
-    padding: 16,
+    marginVertical: spacing.lg,
   },
   recentCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 18,
-    marginBottom: 12,
-    padding: 18,
+    marginBottom: spacing.md,
+    padding: spacing.lg,
   },
   recentEyebrow: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.bold,
+    fontSize: 10,
+    letterSpacing: 0.8,
   },
   recentName: {
     color: colors.ink,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 5,
+    fontFamily: fontFamilies.bold,
+    fontSize: 17,
+    lineHeight: 23,
+    marginTop: spacing.xs,
   },
   recentRoute: {
     color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 7,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: spacing.xs,
   },
-  openButton: {
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    justifyContent: 'center',
-    marginTop: 16,
-    minHeight: 44,
+  recentAction: {
+    marginTop: spacing.md,
   },
-  openButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
+  errorCard: {
+    marginBottom: spacing.md,
+    padding: spacing.md,
+  },
+  errorText: {
+    color: colors.notification,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  retryText: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 13,
+    marginTop: spacing.sm,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.sm,
   },
 })

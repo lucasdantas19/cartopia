@@ -1,4 +1,4 @@
-import type { DeliveryLocation, DeliveryMode, DestinationSource, UnlockType } from './domain'
+import type { DeliveryLocation, DeliveryMode, DeliveryStep, DestinationSource, UnlockType } from './domain'
 
 export type CreateDeliveryForm = {
   senderName: string
@@ -19,7 +19,7 @@ export type CreateDeliveryForm = {
 export type CreateDeliveryField = Exclude<keyof CreateDeliveryForm, 'originLocation' | 'destinationLocation'>
 export type CreateDeliveryErrors = Partial<Record<CreateDeliveryField, string>>
 
-function validLocation(location: DeliveryLocation | null): location is DeliveryLocation {
+export function validLocation(location: DeliveryLocation | null): location is DeliveryLocation {
   return Boolean(
     location?.label.trim() &&
     location.label.length <= 160 &&
@@ -69,4 +69,16 @@ export function validateCreateDelivery(form: CreateDeliveryForm): CreateDelivery
   }
 
   return errors
+}
+
+export function validateAdventureConfiguration(adventureEnabled: boolean, steps: DeliveryStep[]) {
+  if (!adventureEnabled) return null
+  if (steps.length === 0) return 'Adicione pelo menos uma parada para criar uma aventura.'
+  if (steps.some((step) => !step.title.trim() || !step.duration_minutes)) {
+    return 'Preencha o título e a duração de todas as paradas.'
+  }
+  if (steps.reduce((total, step) => total + step.duration_minutes, 30) > 1440) {
+    return 'A duração total da aventura não pode ultrapassar 24 horas.'
+  }
+  return null
 }

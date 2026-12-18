@@ -131,6 +131,7 @@ class CreateDelivery
     private function normalizeHangmanAnswer(string $answer): string
     {
         $answer = mb_strtoupper(transliterator_transliterate('Any-Latin; Latin-ASCII', trim($answer)));
+
         return preg_replace('/[^A-Z ]/', '', $answer) ?: '';
     }
 }

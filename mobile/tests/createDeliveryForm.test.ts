@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { validateCreateDelivery } from '../src/createDeliveryForm.ts'
+import { validateAdventureConfiguration, validateCreateDelivery } from '../src/createDeliveryForm.ts'
 
 const validForm = {
   senderName: '',
@@ -92,4 +92,24 @@ test('matches the server limits for names, message, and duration', () => {
     message: 'A mensagem pode ter até 10.000 caracteres.',
     duration: 'Escolha uma duração entre 1 e 1440 minutos.',
   })
+})
+
+test('requires valid adventure stops only when adventure delivery is selected', () => {
+  assert.equal(validateAdventureConfiguration(false, []), null)
+  assert.equal(
+    validateAdventureConfiguration(true, []),
+    'Adicione pelo menos uma parada para criar uma aventura.',
+  )
+  assert.equal(
+    validateAdventureConfiguration(true, [{ title: '', description: '', duration_minutes: 15 }]),
+    'Preencha o título e a duração de todas as paradas.',
+  )
+  assert.equal(
+    validateAdventureConfiguration(true, [{ title: 'Chegada', description: '', duration_minutes: 1420 }]),
+    'A duração total da aventura não pode ultrapassar 24 horas.',
+  )
+  assert.equal(
+    validateAdventureConfiguration(true, [{ title: 'Chegada', description: '', duration_minutes: 15 }]),
+    null,
+  )
 })

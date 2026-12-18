@@ -40,9 +40,15 @@ class AdminDeliveryController extends Controller
             $builder->whereDate('created_at', '<=', $dateTo);
         }
         $now = CarbonImmutable::now('UTC');
-        if ($status === 'SCHEDULED') $builder->where('starts_at', '>', $now);
-        if ($status === 'IN_TRANSIT') $builder->where('starts_at', '<=', $now)->where('arrives_at', '>', $now);
-        if ($status === 'DELIVERED') $builder->where('arrives_at', '<=', $now);
+        if ($status === 'SCHEDULED') {
+            $builder->where('starts_at', '>', $now);
+        }
+        if ($status === 'IN_TRANSIT') {
+            $builder->where('starts_at', '<=', $now)->where('arrives_at', '>', $now);
+        }
+        if ($status === 'DELIVERED') {
+            $builder->where('arrives_at', '<=', $now);
+        }
 
         $total = $builder->count();
         $lastPage = max(1, (int) ceil($total / $perPage));

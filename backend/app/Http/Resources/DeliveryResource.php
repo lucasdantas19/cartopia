@@ -2,9 +2,9 @@
 
 namespace App\Http\Resources;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Carbon\CarbonImmutable;
 
 class DeliveryResource extends JsonResource
 {
@@ -13,21 +13,30 @@ class DeliveryResource extends JsonResource
         $allSteps = $this->routeSteps();
         $hiddenStepsCount = 0;
         $nextStepArrivesAt = null;
+        $destinationRevealed = true;
         $steps = $allSteps;
         if (($this->access_role ?? null) === 'recipient' && $this->route_visibility === 'progressive') {
             $now = CarbonImmutable::now('UTC');
             $nextHiddenStep = collect($allSteps)->first(function (array $step) use ($now): bool {
-                $arrivesAt = $step['arrives_at'] instanceof CarbonImmutable ? $step['arrives_at'] : CarbonImmutable::parse($step['arrives_at']);
-                return $now->lt($arrivesAt);
+                $startsAt = $step['starts_at'] instanceof CarbonImmutable ? $step['starts_at'] : CarbonImmutable::parse($step['starts_at']);
+
+                return $now->lt($startsAt);
             });
             $nextStepArrivesAt = $nextHiddenStep
                 ? (($nextHiddenStep['arrives_at'] instanceof CarbonImmutable ? $nextHiddenStep['arrives_at'] : CarbonImmutable::parse($nextHiddenStep['arrives_at']))->toISOString())
                 : null;
             $steps = array_values(array_filter($allSteps, function (array $step) use ($now): bool {
-                $arrivesAt = $step['arrives_at'] instanceof CarbonImmutable ? $step['arrives_at'] : CarbonImmutable::parse($step['arrives_at']);
-                return $now->gte($arrivesAt);
+                $startsAt = $step['starts_at'] instanceof CarbonImmutable ? $step['starts_at'] : CarbonImmutable::parse($step['starts_at']);
+
+                return $now->gte($startsAt);
             }));
             $hiddenStepsCount = count($allSteps) - count($steps);
+            $finalLegStartsAt = $allSteps
+                ? ($allSteps[array_key_last($allSteps)]['arrives_at'] instanceof CarbonImmutable
+                    ? $allSteps[array_key_last($allSteps)]['arrives_at']
+                    : CarbonImmutable::parse($allSteps[array_key_last($allSteps)]['arrives_at']))
+                : $this->starts_at;
+            $destinationRevealed = $now->gte($finalLegStartsAt);
         }
         $routeLegs = $this->route_legs ?: [[
             'origin' => $this->origin,
@@ -36,13 +45,17 @@ class DeliveryResource extends JsonResource
             'arrives_at' => $this->arrives_at?->toISOString(),
         ]];
         if (($this->access_role ?? null) === 'recipient' && $this->route_visibility === 'progressive') {
-            $routeLegs = [[
+            $routeLegs = $destinationRevealed ? [[
                 'origin' => $this->origin,
                 'destination' => $this->destination,
                 'starts_at' => $this->starts_at?->toISOString(),
                 'arrives_at' => $this->arrives_at?->toISOString(),
-            ]];
+            ]] : [];
         }
+
+        $hideDestination = ($this->access_role ?? null) === 'recipient'
+            && $this->route_visibility === 'progressive'
+            && ! $destinationRevealed;
 
         return [
             'public_id' => $this->public_id,
@@ -56,8 +69,8 @@ class DeliveryResource extends JsonResource
                 && (int) $this->unlock_attempts >= (int) config('deliveries.max_unlock_attempts'),
             'origin' => $this->origin,
             'origin_location' => $this->origin_location,
-            'destination' => $this->destination,
-            'destination_location' => $this->destination_location,
+            'destination' => $hideDestination ? 'Destino surpresa' : $this->destination,
+            'destination_location' => $hideDestination ? null : $this->destination_location,
             'steps' => array_map(fn (array $step): array => [
                 'title' => $step['title'],
                 'description' => $step['description'] ?? null,
@@ -68,6 +81,7 @@ class DeliveryResource extends JsonResource
             'route_visibility' => $this->route_visibility,
             'hidden_steps_count' => $hiddenStepsCount,
             'next_step_arrives_at' => $nextStepArrivesAt,
+            'destination_revealed' => $destinationRevealed,
             // Compatibilidade temporária com clientes que ainda conhecem apenas trechos.
             'route_legs' => $routeLegs,
             'current_step' => $this->currentStepIndex(),

@@ -10,16 +10,30 @@ const TrackingPage = lazy(async () => ({ default: (await import('./pages/Trackin
 const AdminPage = lazy(async () => ({ default: (await import('./pages/AdminPage')).AdminPage }))
 const AuthPage = lazy(async () => ({ default: (await import('./pages/AuthPage')).AuthPage }))
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage')).AccountPage }))
-type Route = { page: 'create' } | { page: 'tracking'; publicId: string } | { page: 'privacy' } | { page: 'admin' } | { page: 'auth' } | { page: 'account'; section: AccountSection }
+const PublicHomePage = lazy(async () => ({ default: (await import('./pages/PublicHomePage')).PublicHomePage }))
+type Route = { page: 'home' } | { page: 'create' } | { page: 'tracking'; publicId: string } | { page: 'privacy' } | { page: 'admin' } | { page: 'auth' } | { page: 'account'; section: AccountSection }
 
 function routeFromLocation(): Route {
   const match = window.location.pathname.match(/^\/d\/([^/]+)$/)
+  if (window.location.pathname === '/') {
+    return getAuthToken()
+      ? { page: 'account', section: 'overview' }
+      : { page: 'home' }
+  }
+  if (window.location.pathname === '/criar') return { page: 'create' }
   if (window.location.pathname === '/privacidade') return { page: 'privacy' }
   if (window.location.pathname === '/admin') return { page: 'admin' }
   if (window.location.pathname === '/entrar') return { page: 'auth' }
   const accountSection = accountSectionFromPath(window.location.pathname)
   if (accountSection) return { page: 'account', section: accountSection }
-  return match ? { page: 'tracking', publicId: decodeURIComponent(match[1]) } : { page: 'create' }
+  if (match) {
+    try {
+      return { page: 'tracking', publicId: decodeURIComponent(match[1]) }
+    } catch {
+      return { page: 'home' }
+    }
+  }
+  return { page: 'create' }
 }
 
 function navigate(path: string) {
@@ -35,8 +49,12 @@ function redirectToLogin() {
 
 function App() {
   const [route, setRoute] = useState<Route>(routeFromLocation)
+  const [navigationVersion, setNavigationVersion] = useState(0)
   useEffect(() => {
-    const onPopState = () => setRoute(routeFromLocation())
+    const onPopState = () => {
+      setRoute(routeFromLocation())
+      setNavigationVersion((current) => current + 1)
+    }
     const onSessionExpired = () => redirectToLogin()
     window.addEventListener('popstate', onPopState)
     window.addEventListener(accountSessionExpiredEvent, onSessionExpired)
@@ -53,20 +71,29 @@ function App() {
   const onAccount = () => navigate(getAuthToken() ? '/conta' : '/entrar')
   return (
     <Suspense fallback={<div className="app-loading" role="status">Carregando…</div>}>
-      {route.page === 'tracking' && <TrackingPage
-        publicId={route.publicId}
-        onHome={onHome}
-        onPrivacy={onPrivacy} />}
+      {route.page === 'tracking' && (
+        <TrackingPage
+          key={`${route.publicId}:${navigationVersion}`}
+          publicId={route.publicId}
+          onHome={onHome}
+          onPrivacy={onPrivacy}
+        />
+      )}
+      {route.page === 'home' && <PublicHomePage
+        onCreate={() => navigate('/criar')}
+        onTrack={(publicId, token, role) => navigate(`/d/${publicId}#token=${encodeURIComponent(token)}${role === 'sender' ? '&role=sender' : ''}`)}
+        onAccount={onAccount} />}
       {route.page === 'privacy' && <PrivacyPageShell onHome={onHome} onPrivacy={onPrivacy} />}
       {route.page === 'admin' && <AdminPage onHome={onHome} />}
       {route.page === 'auth' && <AuthPage
         onHome={onHome}
         onPrivacy={onPrivacy}
-        onAuthenticated={() => navigate('/conta')} />}
+        onAuthenticated={() => navigate('/')} />}
       {route.page === 'account' && <AccountPage
         section={route.section}
         onNavigate={navigate}
         onHome={onHome}
+        onCreate={() => navigate('/criar')}
         onPrivacy={onPrivacy}
         onLogout={() => navigate('/')}
         onTrack={(publicId, token, role, openMessage) => navigate(`/d/${publicId}${openMessage ? '?carta=1' : ''}#token=${encodeURIComponent(token)}${role === 'sender' ? '&role=sender' : ''}`)} />}

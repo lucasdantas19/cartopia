@@ -85,7 +85,7 @@ export function DeliveryCreationSuccess({ created, copied, copyError, onCopy, on
 
       {copied && <p className="success-feedback" role="status" aria-live="polite">Link copiado!</p>}
       {copyError && <p className="error-message" role="alert" aria-live="assertive">Selecione o link acima e copie manualmente.</p>}
-      <button className="text-button success-create-another" type="button" onClick={onCreateAnother}>
+      <button className="button secondary success-create-another" type="button" onClick={onCreateAnother}>
         Criar outra carta
       </button>
     </section>

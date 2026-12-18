@@ -1,0 +1,5 @@
+CARTOPIA — Kit vetorial V1
+Recriação manual do Refino B, sem coração. Tipografia: Comfortaa Bold convertida em curvas (aproximação visual, não é a fonte exata da imagem conceitual).
+SVG sem imagens raster. PNG transparentes, exceto fundo do ícone.
+Canva: envie os SVGs em Uploads. Para editar elementos separadamente, importe as três partes do símbolo, mantendo as mesmas dimensões e posição. A edição de curvas individuais depende do editor; use Figma ou Inkscape para isso.
+Paleta: #7028E4 #A855F7 #FF526D #FFBD24 #20BDE0 #24C98A #F3EBFF #FAF7FF #251638.

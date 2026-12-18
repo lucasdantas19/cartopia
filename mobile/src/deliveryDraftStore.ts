@@ -16,6 +16,7 @@ export type DeliveryDraft = {
   courier: string
   duration: string
   stage: number
+  flowVersion?: 2 | 3
   adventureEnabled?: boolean
   routeVisibility?: RouteVisibility
   steps?: DeliveryStep[]
@@ -53,7 +54,9 @@ export function parseDraft(value: string): DeliveryDraft | null {
       || (draft.unlockPassword !== undefined && (typeof draft.unlockPassword !== 'string' || draft.unlockPassword.length > 120))
       || (draft.origin !== undefined && (typeof draft.origin !== 'string' || draft.origin.length > 160))
       || (draft.destination !== undefined && (typeof draft.destination !== 'string' || draft.destination.length > 160))
-      || ![0, 1, 2].includes(draft.stage)
+      || (draft.flowVersion !== undefined && ![2, 3].includes(draft.flowVersion))
+      || (!(Number.isInteger(draft.stage) && draft.stage >= 0 && draft.stage <= 2)
+        && !([2, 3].includes(draft.flowVersion ?? 0) && Number.isInteger(draft.stage) && draft.stage >= 0 && draft.stage <= 5))
       || (draft.destinationSource !== undefined && !['specific', 'recipient_default', 'contact_preference'].includes(draft.destinationSource))
       || (draft.adventureEnabled !== undefined && typeof draft.adventureEnabled !== 'boolean')
       || (draft.routeVisibility !== undefined && !['full', 'progressive'].includes(draft.routeVisibility))

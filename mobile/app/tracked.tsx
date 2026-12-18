@@ -1,4 +1,4 @@
-import { colors } from '../src/theme'
+import { colors, fontFamilies, radii, spacing } from '../src/theme'
 import { useCallback, useState } from 'react'
 import { Link, useFocusEffect, useRouter } from 'expo-router'
 import { Alert, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -7,7 +7,8 @@ import { ApiError, deleteTrackedDelivery, fetchTrackedDeliveries, saveTrackedDel
 import { useSession } from '../src/context/SessionContext'
 import { parseDeliveryLink } from '../src/deepLinks'
 import type { PaginationMeta, TrackedDelivery } from '../src/domain'
-import { deliveryStatusLabel } from '../src/trackingDisplay'
+import { deliveryStatusLabel, deliveryStatusTone } from '../src/trackingDisplay'
+import { StatusBadge } from '../src/components/ui'
 
 export default function TrackedScreen() {
   const router = useRouter()
@@ -84,7 +85,7 @@ export default function TrackedScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Link href="/(tabs)/account" style={styles.back}>← Conta</Link>
+        <Link href="/account" style={styles.back}>← Perfil</Link>
         <Text style={styles.eyebrow}>ACOMPANHAMENTOS</Text>
         <Text style={styles.title}>Entregas salvas</Text>
         <Text style={styles.description}>Guarde um link para encontrar a viagem em qualquer aparelho.</Text>
@@ -105,7 +106,13 @@ export default function TrackedScreen() {
           <View key={item.id} style={styles.card}>
             <Text style={styles.cardTitle}>{item.label || `Para ${item.recipient_name}`}</Text>
             <Text style={styles.cardSub}>{item.origin} → {item.destination}</Text>
-            <Text style={styles.cardStatus}>{deliveryStatusLabel(item.status)} · {item.progress}%</Text>
+            <View style={styles.statusRow}>
+              <StatusBadge
+                label={deliveryStatusLabel(item.status)}
+                tone={deliveryStatusTone(item.status)}
+              />
+              <Text style={styles.cardStatus}>{item.progress}%</Text>
+            </View>
             <View style={styles.actions}>
               <Pressable onPress={() => router.push({ pathname: '/track', params: { publicId: item.public_id, fromAccount: item.role } })} style={styles.actionButton}>
                 <Text style={styles.actionText}>Acompanhar</Text>
@@ -134,23 +141,24 @@ export default function TrackedScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { backgroundColor: colors.background, flex: 1 },
-  container: { flexGrow: 1, padding: 24, paddingBottom: 40 },
-  back: { color: colors.primary, fontSize: 15, fontWeight: '800', marginBottom: 28 },
-  eyebrow: { color: colors.primary, fontSize: 12, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
-  title: { color: colors.ink, fontSize: 32, fontWeight: '800' },
-  description: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  formCard: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 18, borderWidth: 1, marginTop: 24, padding: 18 },
-  sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', marginBottom: 12 },
-  input: { borderColor: colors.line, borderRadius: 10, borderWidth: 1, fontSize: 16, marginTop: 10, minHeight: 48, paddingHorizontal: 12 },
-  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: 12, justifyContent: 'center', minHeight: 48, marginTop: 12 },
-  primaryText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  error: { color: '#b42318', fontSize: 14, lineHeight: 20, marginTop: 16 },
+  container: { flexGrow: 1, padding: spacing.xl, paddingBottom: 40 },
+  back: { color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 14, marginBottom: 24, minHeight: 44, textAlignVertical: 'center' },
+  eyebrow: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 11, letterSpacing: 1.4, marginBottom: 8 },
+  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 36 },
+  description: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginTop: 6 },
+  formCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 20, padding: spacing.lg },
+  sectionTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 17, marginBottom: 12 },
+  input: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginTop: 10, minHeight: 48, paddingHorizontal: 12 },
+  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radii.md, justifyContent: 'center', minHeight: 48, marginTop: 12 },
+  primaryText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
+  error: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 13, lineHeight: 19, marginTop: 16 },
   loading: { marginVertical: 28 },
   empty: { color: colors.muted, marginTop: 24 },
-  card: { backgroundColor: '#ffffff', borderColor: colors.line, borderRadius: 16, borderWidth: 1, marginTop: 12, padding: 16 },
-  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  cardSub: { color: colors.muted, fontSize: 14, marginTop: 5 },
-  cardStatus: { color: colors.primary, fontSize: 13, fontWeight: '700', marginTop: 8 },
+  card: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 12, padding: 16 },
+  cardTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 16 },
+  cardSub: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 13, marginTop: 5 },
+  statusRow: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 10 },
+  cardStatus: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 12 },
   actions: { flexDirection: 'row', gap: 16, marginTop: 12 },
   actionButton: { justifyContent: 'center', minHeight: 40 },
   actionText: { color: colors.primary, fontSize: 14, fontWeight: '700' },

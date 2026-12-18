@@ -13,6 +13,8 @@ export function AuthPage({ onHome, onPrivacy, onAuthenticated }: AuthPageProps) 
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [fieldError, setFieldError] = useState('')
+  const [nameError, setNameError] = useState('')
+  const [emailError, setEmailError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
@@ -20,18 +22,33 @@ export function AuthPage({ onHome, onPrivacy, onAuthenticated }: AuthPageProps) 
     event.preventDefault()
     setError('')
     setFieldError('')
-    if (mode === 'register' && !isPasswordStrongEnough(password)) {
-      setFieldError('A senha ainda não atende a todos os requisitos.')
+    const nextNameError = mode === 'register' && !name.trim() ? 'Informe seu nome.' : ''
+    const nextEmailError = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Informe um e-mail válido.' : ''
+    const nextPasswordError = !password
+      ? 'Informe sua senha.'
+      : mode === 'register' && !isPasswordStrongEnough(password)
+        ? 'A senha ainda não atende a todos os requisitos.'
+        : ''
+    setNameError(nextNameError)
+    setEmailError(nextEmailError)
+    setFieldError(nextPasswordError)
+    if (nextNameError || nextEmailError || nextPasswordError) {
+      const firstField = nextNameError ? 'auth-name' : nextEmailError ? 'auth-email' : 'auth-password'
+      document.getElementById(firstField)?.focus()
       return
     }
     setLoading(true)
     try {
-      const response = mode === 'login' ? await login({ email, password }) : await register({ name, email, password })
+      const response = mode === 'login'
+        ? await login({ email: email.trim(), password })
+        : await register({ name: name.trim(), email: email.trim(), password })
       setAuthToken(response.token); onAuthenticated()
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.message)
         setFieldError(caught.fields?.password?.[0] ?? '')
+        setNameError(caught.fields?.name?.[0] ?? '')
+        setEmailError(caught.fields?.email?.[0] ?? '')
       } else {
         setError('Não foi possível concluir o acesso.')
       }
@@ -49,11 +66,13 @@ export function AuthPage({ onHome, onPrivacy, onAuthenticated }: AuthPageProps) 
         {mode === 'register' && (
           <>
             <label htmlFor="auth-name">Seu nome</label>
-            <input id="auth-name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} />
+            <input id="auth-name" autoComplete="name" maxLength={120} required value={name} aria-invalid={Boolean(nameError)} aria-describedby={nameError ? 'auth-name-error' : undefined} onChange={(event) => { setName(event.target.value); setNameError('') }} />
+            {nameError && <p className="field-error" id="auth-name-error" role="alert">{nameError}</p>}
           </>
         )}
         <label htmlFor="auth-email">E-mail</label>
-        <input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <input id="auth-email" type="email" autoComplete="email" maxLength={255} required value={email} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? 'auth-email-error' : undefined} onChange={(event) => { setEmail(event.target.value); setEmailError('') }} />
+        {emailError && <p className="field-error" id="auth-email-error" role="alert">{emailError}</p>}
         <label htmlFor="auth-password">Senha</label>
         <div className="password-field">
           <input
@@ -62,7 +81,7 @@ export function AuthPage({ onHome, onPrivacy, onAuthenticated }: AuthPageProps) 
             autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
             minLength={8}
             required
-            aria-describedby={mode === 'register' ? 'password-requirements' : undefined}
+            aria-describedby={[mode === 'register' ? 'password-requirements' : '', fieldError ? 'auth-password-error' : ''].filter(Boolean).join(' ') || undefined}
             aria-invalid={Boolean(fieldError)}
             value={password}
             onChange={(event) => {
@@ -84,11 +103,11 @@ export function AuthPage({ onHome, onPrivacy, onAuthenticated }: AuthPageProps) 
             ))}
           </ul>
         )}
-        {fieldError && <p className="field-error" role="alert">{fieldError}</p>}
+        {fieldError && <p className="field-error" id="auth-password-error" role="alert">{fieldError}</p>}
         {error && <p className="error-message" role="alert">{error}</p>}
         <button className="button primary" type="submit" disabled={loading}>{loading ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
       </form>
-      <button className="text-button" type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setFieldError(''); setPassword(''); setShowPassword(false) }}>
+      <button className="text-button" type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setFieldError(''); setNameError(''); setEmailError(''); setPassword(''); setShowPassword(false) }}>
         {mode === 'login' ? 'Ainda não tenho uma conta' : 'Já tenho uma conta'}
       </button>
     </section>

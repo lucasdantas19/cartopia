@@ -84,7 +84,7 @@ export function DeliverySummary({ form, adventureEnabled }: DeliverySummaryProps
   const destination = getLocationLabel(form, 'destination')
   const stops = form.steps ?? []
   return (
-    <aside className="delivery-summary" aria-label="Bilhete de postagem">
+    <section className="delivery-summary" aria-label="Bilhete de postagem">
       <div className="summary-heading">
         <strong>Bilhete de postagem</strong>
         <span>Confira antes de enviar.</span>
@@ -149,6 +149,6 @@ export function DeliverySummary({ form, adventureEnabled }: DeliverySummaryProps
         </div>
       </div>
       <p className="summary-note">{route.note}</p>
-    </aside>
+    </section>
   )
 }

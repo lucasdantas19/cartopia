@@ -21,6 +21,7 @@ interface DeliveryMapProps {
   stops?: Array<Omit<DeliveryLocation, 'code'> & { code: string; arrivesAt?: string }>
   routeLegs?: DeliveryRouteLeg[]
   hiddenStepsCount?: number
+  destinationRevealed?: boolean
   nextStepArrivesAt?: string | null
   courier: string
   startsAt: string
@@ -56,7 +57,7 @@ function createCourierElement(courier: string): HTMLDivElement {
   return element
 }
 
-export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], hiddenStepsCount = 0, nextStepArrivesAt, courier, startsAt, arrivesAt }: DeliveryMapProps) {
+export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], hiddenStepsCount = 0, destinationRevealed = true, nextStepArrivesAt, courier, startsAt, arrivesAt }: DeliveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
   const markersRef = useRef<Marker[]>([])
@@ -64,12 +65,12 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
   const courierRef = useRef(courier)
   const animationRef = useRef<ReturnType<typeof createCourierAnimation> | null>(null)
   const hasFittedRouteRef = useRef(false)
-  const routeRef = useRef({ origin, destination, stops, routeLegs, hiddenStepsCount, startsAt, arrivesAt })
+  const routeRef = useRef({ origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed, startsAt, arrivesAt })
   const [mapError, setMapError] = useState(false)
 
   useEffect(() => {
-    routeRef.current = { origin, destination, stops, routeLegs, hiddenStepsCount, startsAt, arrivesAt }
-  }, [origin, destination, stops, routeLegs, hiddenStepsCount, startsAt, arrivesAt])
+    routeRef.current = { origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed, startsAt, arrivesAt }
+  }, [origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed, startsAt, arrivesAt])
 
   useEffect(() => {
     courierRef.current = courier
@@ -88,7 +89,7 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
     if (!container || !hasMapDimensions(container.clientWidth, container.clientHeight)) return false
 
     map.resize()
-    const routeLocations = routeRef.current.hiddenStepsCount > 0
+    const routeLocations = !routeRef.current.destinationRevealed
       ? [routeRef.current.origin, ...routeRef.current.stops]
       : [routeRef.current.origin, ...routeRef.current.stops, routeRef.current.destination]
     const coordinates = routeLocations.map((location) => location.coordinates)
@@ -109,9 +110,9 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
   }, [])
 
   const drawRoute = useCallback((map: Map) => {
-    const { origin: currentOrigin, destination: currentDestination, stops: currentStops, hiddenStepsCount: currentHiddenStepsCount } = routeRef.current
+    const { origin: currentOrigin, destination: currentDestination, stops: currentStops, destinationRevealed: currentDestinationRevealed } = routeRef.current
     const routeLocations = [currentOrigin, ...currentStops, currentDestination]
-    const visibleRouteLocations = currentHiddenStepsCount > 0
+    const visibleRouteLocations = !currentDestinationRevealed
       ? [currentOrigin, ...currentStops]
       : routeLocations
     const route = {
@@ -139,7 +140,11 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
     }
 
     markersRef.current.forEach((marker) => marker.remove())
-    markersRef.current = routeLocations.map((location, index) => new Marker({ element: createMarkerElement(index === 0 ? 'origin' : index === routeLocations.length - 1 ? 'destination' : 'origin', `${index === 0 ? 'Origem' : index === routeLocations.length - 1 ? 'Destino' : 'Parada'}: ${location.label}`) }).setLngLat(location.coordinates).addTo(map))
+    markersRef.current = visibleRouteLocations.map((location, index) => {
+      const isOrigin = index === 0
+      const isDestination = currentDestinationRevealed && index === visibleRouteLocations.length - 1
+      return new Marker({ element: createMarkerElement(isOrigin || !isDestination ? 'origin' : 'destination', `${isOrigin ? 'Origem' : isDestination ? 'Destino' : 'Parada'}: ${location.label}`) }).setLngLat(location.coordinates).addTo(map)
+    })
 
     if (!courierMarkerRef.current) {
       courierMarkerRef.current = new Marker({ element: createCourierElement(courierRef.current) }).setLngLat(currentOrigin.coordinates).addTo(map)
@@ -234,22 +239,20 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
     if (!map) return
 
     if (map.isStyleLoaded()) drawRoute(map)
-  }, [drawRoute, origin, destination, stops, routeLegs, hiddenStepsCount])
+  }, [drawRoute, origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed])
 
   function recenterRoute() {
     const map = mapRef.current
     if (map) fitRoute(map)
   }
 
-  const routeDescription = hiddenStepsCount > 0
-    ? [origin.label, ...stops.map((stop) => stop.label), 'uma parada surpresa', destination.label].join(' → ')
-    : [origin.label, ...stops.map((stop) => stop.label), destination.label].join(' → ')
+  const routeDescription = [origin.label, ...stops.map((stop) => stop.label), ...(destinationRevealed ? [destination.label] : ['destino surpresa'])].join(' → ')
 
   return <div className="delivery-map-wrapper">
-    <div ref={containerRef} className="delivery-map" aria-label={`Mapa da rota entre ${origin.label} e ${destination.label}`} aria-describedby="delivery-map-route-description" />
+    <div ref={containerRef} className="delivery-map" aria-label={destinationRevealed ? `Mapa da rota entre ${origin.label} e ${destination.label}` : `Mapa da rota desde ${origin.label}; destino final surpresa`} aria-describedby="delivery-map-route-description" />
     <p id="delivery-map-route-description" className="sr-only">Rota da entrega: {routeDescription}.</p>
     <button type="button" className="delivery-map-recenter" onClick={recenterRoute}>Centralizar rota</button>
-    {hiddenStepsCount > 0 && <p className="delivery-map-surprise" role="status">✦ O próximo trecho é uma surpresa e será revelado quando a carta chegar à parada.{nextStepArrivesAt ? ` Chegada prevista: ${new Date(nextStepArrivesAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>}
+    {(hiddenStepsCount > 0 || !destinationRevealed) && <p className="delivery-map-surprise" role="status">✦ {hiddenStepsCount > 0 ? 'A próxima parada será revelada quando a carta iniciar esse trecho.' : 'O destino final será revelado quando começar o último trecho.'}{nextStepArrivesAt && hiddenStepsCount > 0 ? ` Chegada prevista: ${new Date(nextStepArrivesAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>}
     {mapError && <p className="delivery-map-fallback" role="status">O mapa não pôde ser carregado, mas o acompanhamento continua disponível.</p>}
   </div>
 }

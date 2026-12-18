@@ -13,6 +13,16 @@ export function deliveryStatusLabel(status: Delivery['status']) {
   }[status]
 }
 
+export function deliveryStatusTone(status: Delivery['status']) {
+  const tones = {
+    SCHEDULED: 'warning',
+    IN_TRANSIT: 'info',
+    DELIVERED: 'success',
+  } as const satisfies Record<Delivery['status'], 'warning' | 'info' | 'success'>
+
+  return tones[status]
+}
+
 export function arrivalLabel(arrivesAt: string | null) {
   if (!arrivesAt) return null
 

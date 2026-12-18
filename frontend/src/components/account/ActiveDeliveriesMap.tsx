@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AttributionControl, LngLatBounds, Map, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import type { ActiveMapDelivery } from '../../services/api'
+import type { ActiveMapDelivery } from '../../domain/account/types'
 import { activeMapColors, activeMapPosition, activeMapRoute } from './activeMapRoutes'
 import { getCourier } from '../../domain/delivery/couriers'
 import 'maplibre-gl/dist/maplibre-gl.css'

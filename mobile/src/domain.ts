@@ -41,6 +41,7 @@ export type Delivery = {
   progress: number
   current_step: number
   courier: string
+  opened_at?: string | null
   access_role: 'sender' | 'recipient' | null
   route_visibility?: RouteVisibility
   steps?: DeliveryStep[]
@@ -53,6 +54,7 @@ export type DeliveryMessage = {
   message: string
   delivered_at: string | null
   opened_at: string | null
+  title?: string | null
 }
 
 export type AccountDelivery = {
@@ -64,8 +66,10 @@ export type AccountDelivery = {
   status: 'SCHEDULED' | 'IN_TRANSIT' | 'DELIVERED'
   progress: number
   starts_at?: string | null
+  sent_at?: string | null
   arrives_at: string | null
   opened_at?: string | null
+  delivery_confirmation_viewed_at?: string | null
 }
 
 export type PaginationMeta = {

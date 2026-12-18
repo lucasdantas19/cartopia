@@ -14,6 +14,7 @@ interface JourneyPassportProps {
   steps: DeliveryStep[]
   finalDurationMinutes: number | null
   hiddenStepsCount: number
+  destinationRevealed?: boolean
   nextStepArrivesAt?: string | null
   now: number
 }
@@ -24,7 +25,7 @@ const stamps: Array<{ status: DeliveryStatus; label: string }> = [
   { status: 'DELIVERED', label: 'Entregue' },
 ]
 
-export function JourneyPassport({ publicId, originLabel, destinationLabel, courier, startsAt, arrivesAt, status, steps, finalDurationMinutes, hiddenStepsCount, nextStepArrivesAt, now }: JourneyPassportProps) {
+export function JourneyPassport({ publicId, originLabel, destinationLabel, courier, startsAt, arrivesAt, status, steps, finalDurationMinutes, hiddenStepsCount, destinationRevealed = true, nextStepArrivesAt, now }: JourneyPassportProps) {
   const courierOption = getCourier(courier)
   const activeStamp = stamps.findIndex((stamp) => stamp.status === status)
   const nextStep = steps.find((step) => now < instant(step.arrives_at))
@@ -49,7 +50,7 @@ export function JourneyPassport({ publicId, originLabel, destinationLabel, couri
     <div className="passport-route">
       <div><span>Partida</span><strong>{originLabel}</strong></div>
       <span className="passport-route-line" aria-hidden="true">✦ · · · · ✦</span>
-      <div className="passport-destination"><span>Destino</span><strong>{destinationLabel}</strong></div>
+      <div className="passport-destination"><span>Destino</span><strong>{destinationRevealed ? destinationLabel : 'Destino surpresa'}</strong></div>
     </div>
     <div className="passport-live-status" role="status" aria-live="polite">
       <span className="passport-live-status-dot" aria-hidden="true" />
@@ -61,17 +62,17 @@ export function JourneyPassport({ publicId, originLabel, destinationLabel, couri
     <p className="passport-narrative">
       {buildJourneyNarrative({
         origin: originLabel,
-        destination: destinationLabel,
+        destination: destinationRevealed ? destinationLabel : 'Destino surpresa',
         status,
         steps,
         hiddenSteps: hiddenStepsCount,
         currentStep: steps.length ? currentStepIndex : null,
       })}
     </p>
-    {status !== 'DELIVERED' && (hiddenStepsCount > 0
-      ? <p className="passport-next-step" role="status">A caminho de mais uma parada. <strong>O que acontecerá lá será revelado quando a carta chegar.</strong>{nextStepArrivesAt && <> <span>Chegada prevista: {formatLocalDate(nextStepArrivesAt)}.</span></>}</p>
+    {status !== 'DELIVERED' && (hiddenStepsCount > 0 || !destinationRevealed
+      ? <p className="passport-next-step" role="status">{hiddenStepsCount > 0 ? 'A caminho de mais uma parada.' : 'A caminho do destino final.'} <strong>O próximo trecho aparece quando a jornada começar.</strong>{nextStepArrivesAt && hiddenStepsCount > 0 && <> <span>Chegada prevista: {formatLocalDate(nextStepArrivesAt)}.</span></>}</p>
       : nextStep && <p className="passport-next-step" role="status">Próxima parada: <strong>{nextStep.title}</strong></p>)}
-    {hiddenStepsCount > 0 && <p className="passport-surprise" role="status">✦ {hiddenStepsCount === 1 ? 'Uma próxima etapa' : `${hiddenStepsCount} próximas etapas`} serão reveladas conforme a viagem continuar.</p>}
+    {(hiddenStepsCount > 0 || !destinationRevealed) && <p className="passport-surprise" role="status">✦ {hiddenStepsCount > 0 ? (hiddenStepsCount === 1 ? 'A próxima parada será revelada quando a carta iniciar esse trecho.' : `As próximas ${hiddenStepsCount} paradas serão reveladas conforme a viagem continuar.`) : 'O destino final será revelado quando a carta iniciar o último trecho.'}</p>}
     {steps.length > 0 && <div className="passport-steps" aria-label="Capítulos da aventura">{steps.map((step, index) => {
       const completed = now >= instant(step.arrives_at)
       const current = index === currentStepIndex
@@ -89,7 +90,7 @@ export function JourneyPassport({ publicId, originLabel, destinationLabel, couri
           </div>
         </article>
       )
-    })}{steps.length > 0 && finalDurationMinutes && <article className="passport-step final-step"><span className="passport-step-marker">✦</span><div><strong>Chegada ao destino final</strong><small>Último trecho · {formatLocalDate(steps[steps.length - 1].arrives_at)} – {formatLocalDate(arrivesAt)}</small></div></article>}</div>}
+    })}{steps.length > 0 && finalDurationMinutes && destinationRevealed && <article className="passport-step final-step"><span className="passport-step-marker">✦</span><div><strong>Chegada ao destino final</strong><small>Último trecho · {formatLocalDate(steps[steps.length - 1].arrives_at)} – {formatLocalDate(arrivesAt)}</small></div></article>}</div>}
     <div className="passport-meta">
       <div><span>Entregador</span><strong>{courierOption.label}</strong><em>{courierOption.motto}</em></div>
       <div><span>Partiu em</span><strong>{formatLocalDate(startsAt)}</strong></div>

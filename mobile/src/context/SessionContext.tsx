@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
-import { login, logout, onSessionExpired, register } from '../api'
+import { login, logout, onSessionExpired, register, updateProfileName } from '../api'
 import { clearSession, readSession, saveSession } from '../session'
 import type { Session } from '../domain'
 
@@ -10,6 +10,7 @@ type SessionContextValue = {
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  updateName: (name: string) => Promise<void>
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null)
@@ -59,6 +60,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
       sessionToken.current = next.token
       setSession(next)
       setSessionExpired(false)
+    },
+    async updateName(name) {
+      if (!session) throw new Error('Entre na sua conta para editar o perfil.')
+      const response = await updateProfileName(name, session.token)
+      if (sessionToken.current !== session.token) throw new Error('Sua sessão terminou.')
+      const next = { ...session, user: response.data }
+      setSession(next)
+      await saveSession(next)
     },
     async signOut() {
       if (session) await logout(session.token).catch(() => undefined)

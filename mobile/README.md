@@ -61,7 +61,9 @@ A tela de criação pede uma origem e um destino reais. Em cada campo, é possí
 EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.seu_token_publico
 ```
 
-No celular, sem esse token, ainda é possível tocar no mapa e informar o nome do lugar. No navegador, a escolha usa a busca de lugares e precisa do token. O app envia nome e coordenadas em `origin_location` e `destination_location` para a API; os dois pontos precisam ser diferentes. O mapa funciona no Expo Go com o Expo SDK 58; para distribuir um build Android próprio, configure a chave do Google Maps conforme a documentação do `react-native-maps` no Expo. Restrinja os tokens públicos no provedor e nunca coloque chaves privadas em variáveis `EXPO_PUBLIC_`.
+No celular, sem esse token, ainda é possível tocar no mapa e informar o nome do lugar. **Usar minha localização** solicita permissão somente quando acionado. No navegador, a escolha funciona por busca (com token), localização do navegador ou coordenadas inseridas manualmente; geolocalização Web requer HTTPS ou localhost. O app envia nome e coordenadas em `origin_location` e `destination_location` para a API; os dois pontos precisam ser diferentes. O mapa funciona no Expo Go com o Expo SDK 58; para distribuir um build Android próprio, configure a chave do Google Maps conforme a documentação do `react-native-maps` no Expo. Restrinja os tokens públicos no provedor e nunca coloque chaves privadas em variáveis `EXPO_PUBLIC_`.
+
+Use Node **24.21.0**, indicado no `.nvmrc` da raiz. O mínimo declarado pelo app é Node `>=22.13.0`.
 
 Na tela de acompanhamento do celular, entregas com coordenadas reais podem alternar entre **Porcentagem** e **Mapa**. O marcador do entregador avança entre origem e destino conforme o tempo da viagem. A linha no mapa é ilustrativa e não representa ruas percorridas ou localização por GPS. Entregas antigas sem coordenadas continuam com a visualização por porcentagem.
 

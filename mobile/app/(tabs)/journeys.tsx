@@ -23,10 +23,12 @@ import {
 } from '../../src/api'
 import { useSession } from '../../src/context/SessionContext'
 import type { AccountDelivery, PaginationMeta } from '../../src/domain'
+import { Card, StatusBadge } from '../../src/components/ui'
 import {
   arrivalLabel,
   deliveryProgressPercent,
   deliveryStatusLabel,
+  deliveryStatusTone,
 } from '../../src/trackingDisplay'
 import {
   listRecentDeliveries,
@@ -49,10 +51,9 @@ function DeliveryCard({ delivery, kind, onOpen, onOpenLetter }: DeliveryCardProp
       ? `De ${delivery.sender_name} para você`
       : 'Uma mensagem para você'
     : `Para ${delivery.recipient_name}`
-
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardStatus}>{deliveryStatusLabel(delivery.status)}</Text>
+    <Card style={styles.card}>
+      <StatusBadge label={deliveryStatusLabel(delivery.status)} tone={deliveryStatusTone(delivery.status)} />
       <Text style={styles.cardTitle}>{title}</Text>
       <Text style={styles.cardRoute}>
         {delivery.origin} → {delivery.destination}
@@ -95,7 +96,7 @@ function DeliveryCard({ delivery, kind, onOpen, onOpenLetter }: DeliveryCardProp
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </Card>
   )
 }
 
@@ -181,7 +182,7 @@ function LocalDeliveries({ deliveries, onOpen, onRemove }: LocalDeliveriesProps)
   )
 }
 
-export default function JourneysScreen() {
+export function JourneysScreen({ initialSection }: { initialSection?: 'incoming' | 'sent' } = {}) {
   const router = useRouter()
   const params = useLocalSearchParams<{ section?: string }>()
   const { session, loading: sessionLoading, sessionExpired } = useSession()
@@ -206,10 +207,12 @@ export default function JourneysScreen() {
   useEffect(() => {
     if (params.section === 'incoming' || params.section === 'sent') {
       setSelected(params.section)
+    } else if (initialSection) {
+      setSelected(initialSection)
     } else if (!sessionLoading) {
       setSelected(session ? 'incoming' : 'sent')
     }
-  }, [params.section, sessionLoading, session?.token])
+  }, [params.section, initialSection, sessionLoading, session?.token])
 
   const loadRecent = useCallback(async () => {
     if (Platform.OS === 'web') return
@@ -580,12 +583,12 @@ export default function JourneysScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { backgroundColor: colors.background, flex: 1 },
-  container: { backgroundColor: colors.background, flexGrow: 1, padding: 24, paddingBottom: 32 },
-  eyebrow: { color: colors.primary, fontWeight: '800', letterSpacing: 2, marginBottom: 10 },
-  title: { color: colors.ink, fontSize: 32, fontWeight: '800', lineHeight: 38 },
-  intro: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 8 },
+  container: { backgroundColor: colors.background, flexGrow: 1, padding: 20, paddingBottom: 32 },
+  eyebrow: { color: colors.primary, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 36 },
+  intro: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 6 },
   segment: {
-    backgroundColor: '#eee8f7',
+    backgroundColor: colors.sand,
     borderRadius: 14,
     flexDirection: 'row',
     gap: 4,
@@ -600,26 +603,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
   },
-  segmentSelected: { backgroundColor: '#ffffff' },
-  segmentText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
-  segmentTextSelected: { color: colors.primary },
+  segmentSelected: { backgroundColor: colors.surface },
+  segmentText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  segmentTextSelected: { color: colors.primaryDark },
   loading: { marginVertical: 32 },
-  card: {
-    backgroundColor: '#ffffff',
-    borderColor: '#eee8f7',
-    borderRadius: 18,
-    borderWidth: 1,
-    marginBottom: 14,
-    padding: 18,
-  },
-  cardStatus: { color: colors.primary, fontSize: 13, fontWeight: '800', marginBottom: 8 },
-  cardTitle: { color: colors.ink, fontSize: 19, fontWeight: '800' },
-  cardRoute: { color: colors.muted, fontSize: 15, lineHeight: 21, marginTop: 8 },
+  card: { marginBottom: 14, padding: 16 },
+  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '800', marginTop: 10 },
+  cardRoute: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 5 },
   progressHeading: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   progressLabel: { color: colors.muted, fontSize: 13 },
   progressPercent: { color: colors.ink, fontSize: 13, fontWeight: '800' },
   progressTrack: {
-    backgroundColor: '#eee8f7',
+    backgroundColor: colors.brandVioletTint,
     borderRadius: 99,
     height: 7,
     marginTop: 8,
@@ -674,16 +669,16 @@ const styles = StyleSheet.create({
   messageEyebrow: { color: colors.primary, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, marginBottom: 12 },
   messageText: { color: colors.ink, fontSize: 19, lineHeight: 29 },
   emptyCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.surface,
     borderColor: colors.line,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
     padding: 20,
   },
-  emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '800', marginBottom: 6 },
-  empty: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  errorPanel: { backgroundColor: '#fff1ef', borderRadius: 14, marginTop: 20, padding: 16 },
-  error: { color: '#b42318', fontSize: 15, lineHeight: 22 },
+  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', marginBottom: 6 },
+  empty: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  errorPanel: { backgroundColor: colors.coralTint, borderColor: colors.line, borderRadius: 14, borderWidth: 1, marginTop: 16, padding: 16 },
+  error: { color: colors.notification, fontSize: 14, lineHeight: 21 },
   retryButton: { alignSelf: 'flex-start', justifyContent: 'center', marginTop: 10, minHeight: 44 },
   retryText: { color: colors.primary, fontSize: 15, fontWeight: '800' },
   primaryButton: {
@@ -753,3 +748,5 @@ const styles = StyleSheet.create({
   paginationButtonText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
   paginationLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
 })
+
+export default JourneysScreen
