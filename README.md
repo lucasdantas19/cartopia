@@ -245,6 +245,10 @@ cartopia/
 - [README do frontend](frontend/README.md)
 - [README do mobile](mobile/README.md)
 
+## Desenvolvimento remoto
+
+Consulte os [comandos de configuração e validação](docs/remote-development.md).
+
 ## Contribuição
 
 1. Crie uma branch para a alteração.
