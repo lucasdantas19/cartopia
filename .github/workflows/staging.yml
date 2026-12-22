@@ -1,0 +1,120 @@
+name: Cartopia staging
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cartopia-staging
+  cancel-in-progress: false
+jobs:
+  verify-build-deploy:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: staging
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: cartopia_test
+          POSTGRES_PASSWORD: test_only
+          POSTGRES_DB: cartopia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cartopia_test -d cartopia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@5f1304b0609e3fa262f44beac993bd4bafd5ce26 # v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, curl, fileinfo, pgsql, pdo_pgsql, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Test Laravel against an ephemeral PostgreSQL database
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          APP_DEBUG: 'false'
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: cartopia_test
+          DB_USERNAME: cartopia_test
+          DB_PASSWORD: test_only
+          MAIL_MAILER: array
+          QUEUE_CONNECTION: sync
+          BROADCAST_CONNECTION: 'null'
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan key:generate
+          php artisan test
+      - name: Test and build frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://staging-cartopia.ourhistory.com.br/api
+          VITE_REVERB_ENABLED: 'false'
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Build backend release dependencies
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+          composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+          composer check-platform-reqs --no-dev
+      - name: Bundle tracked code and compiled assets (no credentials)
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/cartopia-release"
+          mkdir -p "$bundle/frontend"
+          git archive HEAD backend | tar -xf - -C "$bundle"
+          cp -a backend/vendor "$bundle/backend/vendor"
+          mkdir -p "$bundle/backend/public/build"
+          cp -a backend/public/build/. "$bundle/backend/public/build/"
+          cp -a frontend/dist "$bundle/frontend/dist"
+          test ! -e "$bundle/backend/.env"
+          test -f "$bundle/backend/vendor/autoload.php"
+          test -f "$bundle/frontend/dist/index.html"
+          tar --dereference -czf "$RUNNER_TEMP/cartopia-staging.tgz" -C "$bundle" backend frontend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cartopia-staging-${{ github.sha }}
+          path: ${{ runner.temp }}/cartopia-staging.tgz
+          retention-days: 5
+      - name: Deploy only to protected staging
+        if: vars.STAGING_DEPLOY_ENABLED == 'true'
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_SSH_KEY"
+          test -n "$STAGING_KNOWN_HOSTS"
+          key="$(mktemp)"
+          known="$(mktemp)"
+          trap 'rm -f "$key" "$known"' EXIT
+          chmod 600 "$key" "$known"
+          printf '%s\n' "$STAGING_SSH_KEY" > "$key"
+          printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$known"
+          ssh -F /dev/null -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known" \
+            -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=15 \
+            cartopia_stage@staging-cartopia.ourhistory.com.br \
+            "deploy-cartopia $GITHUB_SHA" < "$RUNNER_TEMP/cartopia-staging.tgz"
