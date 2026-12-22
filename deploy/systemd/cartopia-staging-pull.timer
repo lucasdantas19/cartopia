@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Cartopia staging releases every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Unit=cartopia-staging-pull.service
+
+[Install]
+WantedBy=timers.target

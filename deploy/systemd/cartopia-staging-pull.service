@@ -1,0 +1,19 @@
+[Unit]
+Description=Cartopia staging: fetch validated GitHub Actions artifact
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=cartopia_stage
+Group=cartopia_stage
+WorkingDirectory=/srv/cartopia-staging
+ExecStart=/usr/local/bin/cartopia-staging-pull
+TimeoutStartSec=300
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/cartopia-staging
