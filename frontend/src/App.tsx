@@ -71,6 +71,28 @@ function App() {
   const onAccount = () => navigate(getAuthToken() ? '/conta' : '/entrar')
   return (
     <Suspense fallback={<div className="app-loading" role="status">Carregando…</div>}>
+      {window.location.hostname === 'staging-cartopia.ourhistory.com.br' && (
+        <span
+          style={{
+            position: 'fixed',
+            top: 'env(safe-area-inset-top, 0px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 30,
+            padding: '0.2rem 0.75rem',
+            borderRadius: '0 0 0.65rem 0.65rem',
+            background: '#5423a0',
+            color: '#fff',
+            fontSize: '0.7rem',
+            fontWeight: 700,
+            lineHeight: 1.25,
+            letterSpacing: '0.04em',
+            pointerEvents: 'none',
+          }}
+        >
+          Homologação
+        </span>
+      )}
       {route.page === 'tracking' && (
         <TrackingPage
           key={`${route.publicId}:${navigationVersion}`}
