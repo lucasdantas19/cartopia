@@ -9,7 +9,7 @@ import { DeliverySummary } from '../components/delivery/DeliverySummary'
 import { DeliveryCreationSuccess } from '../components/delivery/DeliveryCreationSuccess'
 import { Shell } from '../components/layout/Shell'
 import type { AccessRole, CreateDeliveryInput, CreateDeliveryStep, DeliveryMode, DestinationSource, UnlockType } from '../domain/delivery/types'
-import { guidedStepForErrors, restoreGuidedStep, restoreLegacyGuidedStep, restoreVersionTwoGuidedStep } from '../utils/guidedCreation'
+import { guidedStepForErrors, restoreGuidedStep, restoreLegacyGuidedStep, restoreVersionTwoGuidedStep, restoreVersionThreeGuidedStep } from '../utils/guidedCreation'
 
 interface CreatePageProps {
   onTrack: (publicId: string, token: string, role?: AccessRole) => void
@@ -97,11 +97,13 @@ function readDeliveryDraft(): DeliveryDraft | null {
       form: { ...initialForm, ...draftForm, steps: Array.isArray(draftForm.steps) ? draftForm.steps : [] },
       adventureEnabled: value.adventureEnabled === true,
       creationMode: value.creationMode === 'guided' ? 'guided' : 'classic',
-      guidedStep: value.guidedVersion === 3
+      guidedStep: value.guidedVersion === 4
         ? restoreGuidedStep(value.guidedStep)
-        : value.guidedVersion === 2
-          ? restoreVersionTwoGuidedStep(value.guidedStep)
-          : restoreLegacyGuidedStep(value.guidedStep),
+        : value.guidedVersion === 3
+          ? restoreVersionThreeGuidedStep(value.guidedStep)
+          : value.guidedVersion === 2
+            ? restoreVersionTwoGuidedStep(value.guidedStep)
+            : restoreLegacyGuidedStep(value.guidedStep),
     }
   } catch {
     return null
@@ -176,7 +178,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
       return
     }
 
-    window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, adventureEnabled, creationMode, guidedStep, guidedVersion: 3 } satisfies DeliveryDraft))
+    window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ form, adventureEnabled, creationMode, guidedStep, guidedVersion: 4 } satisfies DeliveryDraft))
   }, [created, form, adventureEnabled, creationMode, guidedStep])
 
   useEffect(() => {

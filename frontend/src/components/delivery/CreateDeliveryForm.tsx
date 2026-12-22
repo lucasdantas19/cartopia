@@ -11,7 +11,33 @@ import { locations } from '../../domain/delivery/locations'
 import type { CreateDeliveryInput, CreateDeliveryStep, DestinationSource } from '../../domain/delivery/types'
 import type { RecipientDeliveryOptions, SavedLocation, SavedRecipient } from '../../domain/account/types'
 import { toggleFormSection, type FormSectionState } from '../../utils/formSections'
-import { guidedCreationStages } from '../../utils/guidedCreation'
+import { formatJourneyMinutes, guidedCreationStages } from '../../utils/guidedCreation'
+
+function UnlockOptionIcon({ type }: { type: 'none' | 'password' | 'hangman' }) {
+  return (
+    <span className="unlock-option-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        {type === 'none' && (
+          <>
+            <rect x="3" y="6" width="18" height="13" rx="2" />
+            <path d="m4 8 8 6 8-6" />
+          </>
+        )}
+        {type === 'password' && (
+          <>
+            <rect x="5" y="10" width="14" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+          </>
+        )}
+        {type === 'hangman' && (
+          <>
+            <path d="m12 3 2.2 6.8H21l-5.5 4.1 2.1 6.6-5.6-4.1-5.6 4.1 2.1-6.6L3 9.8h6.8L12 3Z" />
+          </>
+        )}
+      </svg>
+    </span>
+  )
+}
 
 interface CreateDeliveryFormProps {
   form: CreateDeliveryInput
@@ -212,10 +238,17 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
       return
     }
     if (guidedStep === 4 && (!arrivalAtComplete || (adventureEnabled && (!stepsComplete || adventureFinalDuration <= 0)))) {
-      setNavigationError('Confira a chegada e os horários das paradas da aventura.')
+      setNavigationError(!arrivalAtComplete
+        ? 'Escolha uma data e hora futuras para a chegada.'
+        : 'Confira os horários e os títulos das paradas da aventura.')
+      if (!arrivalAtComplete) {
+        window.requestAnimationFrame(() => {
+          document.getElementById(adventureEnabled ? 'adventure-arrival_at' : 'arrival_at')?.focus()
+        })
+      }
       return
     }
-    if (guidedStep === 5 && form.unlock_type !== 'none' && !form.unlock_password?.trim()) {
+    if (guidedStep === 4 && form.unlock_type !== 'none' && !form.unlock_password?.trim()) {
       setNavigationError('Informe a senha ou palavra secreta para continuar.')
       window.requestAnimationFrame(() => {
         document.getElementById(form.unlock_type === 'password' ? 'unlock-password' : 'unlock-hangman-word')?.focus()
@@ -499,7 +532,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
         </div>
         {fieldErrors.courier && <FieldError id="courier-error" messages={fieldErrors.courier} />}
       </div>
-      <div className={`form-section form-collapsible guided-route ${openSections.adventure || (creationMode === 'guided' && guidedStep >= 2 && guidedStep <= 5) ? 'is-open' : ''}`}>
+      <div className={`form-section form-collapsible guided-route ${openSections.adventure || (creationMode === 'guided' && guidedStep >= 2 && guidedStep <= 4) ? 'is-open' : ''}`}>
         <div id="adventure-section-heading" className="section-heading" role="button" tabIndex={0} aria-expanded={openSections.adventure} aria-controls="adventure-section-content" onClick={() => toggleSection('adventure')} onKeyDown={(event) => handleSectionKeyDown(event, 'adventure')}>
           <span>03</span>
           <div>
@@ -589,6 +622,48 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
           </div>
         </section>
         <div className="guided-timing">
+          <section className="arrival-settings" aria-labelledby="arrival-settings-title">
+            <div className="arrival-settings-heading">
+              <span className="arrival-clock-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 6.5v5.8l4 2.4" />
+                </svg>
+              </span>
+              <div>
+                <span className="arrival-settings-kicker">Tempo da viagem</span>
+                <h3 id="arrival-settings-title">Quando a carta chega?</h3>
+                <p>Escolha a data e a hora de chegada no seu fuso horário.</p>
+              </div>
+            </div>
+            <div className="duration-field journey-duration-field arrival-input-field">
+              <label htmlFor={adventureEnabled ? 'adventure-arrival_at' : 'arrival_at'}>
+                Data e hora de chegada
+              </label>
+              <input
+                id={adventureEnabled ? 'adventure-arrival_at' : 'arrival_at'}
+                type="datetime-local"
+                required
+                min={toLocalDateTimeInput(new Date(currentTime))}
+                value={form.arrival_at ?? ''}
+                aria-invalid={fieldErrors.arrival_at?.length ? true : undefined}
+                aria-describedby={fieldErrors.arrival_at?.length ? 'arrival-at-error' : 'arrival-at-help'}
+                onChange={(event) => onFieldChange('arrival_at', event.target.value)}
+              />
+              <small id="arrival-at-help" className="field-help">
+                {adventureEnabled
+                  ? 'O último trecho será calculado depois das paradas.'
+                  : 'A duração da viagem é calculada automaticamente.'}
+              </small>
+              {Boolean(fieldErrors.arrival_at?.length) && (
+                <FieldError id="arrival-at-error" messages={fieldErrors.arrival_at} />
+              )}
+            </div>
+            <div className="arrival-duration">
+              <span>Duração estimada</span>
+              <strong>{formatJourneyMinutes(adventureDuration) || 'Escolha uma chegada futura'}</strong>
+            </div>
+          </section>
           {adventureEnabled && (
             <fieldset className="journey-visibility">
               <legend>Visibilidade das paradas</legend>
@@ -602,32 +677,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
               </label>
             </fieldset>
           )}
-          {!adventureEnabled && (
-            <div className="duration-field journey-duration-field">
-              <label htmlFor="arrival_at">Quando a mensagem deve chegar?</label>
-              <p className="field-help">Escolha a data e a hora no seu horário local. A duração da viagem será calculada automaticamente.</p>
-              <input
-                id="arrival_at"
-                type="datetime-local"
-                required
-                min={toLocalDateTimeInput(new Date(currentTime))}
-                value={form.arrival_at ?? ''}
-                aria-invalid={fieldErrors.arrival_at ? true : undefined}
-                aria-describedby={fieldErrors.arrival_at ? 'arrival-at-error' : 'arrival-at-help'}
-                onChange={(event) => onFieldChange('arrival_at', event.target.value)}
-              />
-              <small id="arrival-at-help" className="field-help">O horário será interpretado conforme o fuso deste dispositivo.</small>
-              {fieldErrors.arrival_at && <FieldError id="arrival-at-error" messages={fieldErrors.arrival_at} />}
-            </div>
-          )}
           {adventureEnabled && <div className="steps-editor">
-            <div className="journey-duration-overview">
-              <div>
-                <strong>Quanto tempo a viagem vai durar?</strong>
-                <p>Defina quanto tempo a carta ficará em viagem antes de chegar ao destino. A duração total soma cada parada e o trecho final.</p>
-              </div>
-              <strong>{adventureDuration > 0 ? `${adventureDuration} minutos` : 'Ainda não definida'}</strong>
-            </div>
             <div className="steps-editor-heading"><div><label>Paradas da aventura</label><small>Defina o tempo desde o ponto anterior até cada parada.</small></div><span>{(form.steps ?? []).length} {(form.steps ?? []).length === 1 ? 'parada' : 'paradas'}</span></div>
             {!(form.steps ?? []).length && <div className="steps-empty"><strong>Sua aventura ainda não tem paradas.</strong><p>Adicione uma história, uma pausa ou um lugar especial ao caminho.</p></div>}
             {(form.steps ?? []).map((step, index) => {
@@ -657,22 +707,6 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
               )
             })}
             <button type="button" className="text-button" onClick={onAddStep}>+ adicionar parada</button>
-            <div className="duration-field journey-duration-field">
-              <label htmlFor="adventure-arrival_at">Quando a mensagem deve chegar?</label>
-              <p className="field-help">O último trecho será calculado automaticamente depois das paradas.</p>
-              <input
-                id="adventure-arrival_at"
-                type="datetime-local"
-                required
-                min={toLocalDateTimeInput(new Date(currentTime))}
-                value={form.arrival_at ?? ''}
-                aria-invalid={fieldErrors.arrival_at ? true : undefined}
-                aria-describedby={fieldErrors.arrival_at ? 'adventure-arrival-at-error' : 'adventure-arrival-at-help'}
-                onChange={(event) => onFieldChange('arrival_at', event.target.value)}
-              />
-              <small id="adventure-arrival-at-help" className="field-help">O horário será interpretado conforme o fuso deste dispositivo.</small>
-              {fieldErrors.arrival_at && <FieldError id="adventure-arrival-at-error" messages={fieldErrors.arrival_at} />}
-            </div>
             {form.delivery_mode === 'real' && form.origin_location && form.destination_location ? <JourneyPreview origin={form.origin_location} destination={form.destination_location} steps={form.steps ?? []} finalDurationMinutes={form.final_duration_minutes ?? 0} /> : <p className="steps-empty">{form.delivery_mode === 'real' ? 'A prévia do mapa aparece quando origem e destino forem escolhidos diretamente.' : 'Locais lúdicos não usam mapa: a história aparece pelos nomes e descrições das paradas.'}</p>}
           </div>}
         </div>
@@ -681,14 +715,17 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
           <p className="field-help">Após a chegada, escolha como sua mensagem poderá ser revelada.</p>
           <label className={`journey-choice-option ${form.unlock_type === 'none' ? 'selected' : ''}`}>
             <input type="radio" name="unlock_type" checked={form.unlock_type === 'none'} onChange={() => onUnlockTypeChange('none')} />
+            <UnlockOptionIcon type="none" />
             <span><strong>Abrir normalmente</strong><small>A mensagem poderá ser lida assim que a carta chegar.</small></span>
           </label>
           <label className={`journey-choice-option ${form.unlock_type === 'password' ? 'selected' : ''}`}>
             <input type="radio" name="unlock_type" checked={form.unlock_type === 'password'} onChange={() => onUnlockTypeChange('password')} />
+            <UnlockOptionIcon type="password" />
             <span><strong>Proteger com senha</strong><small>O destinatário precisará informar uma senha para ler a mensagem.</small></span>
           </label>
           <label className={`journey-choice-option ${form.unlock_type === 'hangman' ? 'selected' : ''}`}>
             <input type="radio" name="unlock_type" checked={form.unlock_type === 'hangman'} onChange={() => onUnlockTypeChange('hangman')} />
+            <UnlockOptionIcon type="hangman" />
             <span><strong>Jogo da forca</strong><small>O destinatário deverá descobrir uma palavra para revelar a mensagem.</small></span>
           </label>
           {form.unlock_type === 'password' ? (
@@ -703,7 +740,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
               <input id="unlock-hangman-word" required maxLength={120} value={form.unlock_password ?? ''} onChange={(event) => onFieldChange('unlock_password', event.target.value)} placeholder="Ex.: Nárnia" />
             </div>
           ) : null}
-          {fieldErrors.unlock_password && <FieldError messages={fieldErrors.unlock_password} />}
+          {Boolean(fieldErrors.unlock_password?.length) && <FieldError messages={fieldErrors.unlock_password} />}
         </fieldset>
         {error && <p className="error-message" role="alert">{error}</p>}
         {fieldErrors.origin && <FieldError messages={fieldErrors.origin} />}
@@ -737,10 +774,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
               Editar percurso
             </button>
             <button className="text-button" type="button" onClick={() => goToGuidedStep(4)}>
-              Editar chegada
-            </button>
-            <button className="text-button" type="button" onClick={() => goToGuidedStep(5)}>
-              Editar abertura
+              Editar chegada e abertura
             </button>
           </div>
           <DeliverySummary
@@ -753,7 +787,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
         <DeliverySummary form={{ ...form, steps: adventureEnabled ? form.steps : [] }} adventureEnabled={adventureEnabled} />
       </div>
       <p className={creationMode === 'guided' ? 'guided-final-note' : ''}>A mensagem será revelada ao final da viagem. Depois de enviar, compartilhe o link com o destinatário.</p>
-      {creationMode === 'guided' && (guidedStep < 2 || guidedStep === 6) && error && (
+      {creationMode === 'guided' && (guidedStep < 2 || guidedStep === 5) && error && (
         <p className="error-message" role="alert">{error}</p>
       )}
       {creationMode === 'guided' && navigationError && (

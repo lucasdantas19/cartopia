@@ -1,15 +1,19 @@
 import { useState } from 'react'
 import { getCourier } from '../../domain/delivery/couriers'
+import type { AccessRole } from '../../domain/delivery/types'
+import { canInviteLetterCreation } from '../../utils/letterReveal'
 
 type VisualState = 'closed' | 'opening' | 'opened'
 
 interface LetterRevealProps {
   courier: string
+  accessRole: AccessRole
   canOpen: boolean
   opening: boolean
   message: string | null
   error: string
   onOpen: () => void
+  onCreate: () => void
 }
 
 function EnvelopeScene({ message, state, onOpened }: { message: string | null; state: VisualState; onOpened: () => void }) {
@@ -40,13 +44,33 @@ function initialVisualState(message: string | null): VisualState {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'opened' : 'opening'
 }
 
-export function LetterReveal({ courier, canOpen, opening, message, error, onOpen }: LetterRevealProps) {
+export function LetterReveal({
+  courier,
+  accessRole,
+  canOpen,
+  opening,
+  message,
+  error,
+  onOpen,
+  onCreate,
+}: LetterRevealProps) {
   const [visualState, setVisualState] = useState<VisualState>(() => initialVisualState(message))
 
   if (message !== null) {
     return (
       <article className="letter-reveal-card" aria-live="polite">
         <EnvelopeScene message={message} state={visualState} onOpened={() => setVisualState('opened')} />
+        {canInviteLetterCreation(accessRole, message, visualState) && (
+          <aside className="letter-create-invitation" aria-label="Criar uma carta">
+            <div>
+              <h2>Quer enviar uma surpresa também?</h2>
+              <p>Escreva sua própria carta e escolha como ela vai chegar.</p>
+            </div>
+            <button className="button primary" type="button" onClick={onCreate}>
+              Criar minha carta <span aria-hidden="true">→</span>
+            </button>
+          </aside>
+        )}
       </article>
     )
   }

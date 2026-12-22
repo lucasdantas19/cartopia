@@ -77,6 +77,7 @@ function App() {
           publicId={route.publicId}
           onHome={onHome}
           onPrivacy={onPrivacy}
+          onCreate={() => navigate('/criar')}
         />
       )}
       {route.page === 'home' && <PublicHomePage
