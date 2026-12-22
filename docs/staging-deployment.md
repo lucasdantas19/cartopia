@@ -24,3 +24,6 @@ Ambiente `staging` com política de implantação limitada à branch `develop`. 
 
 ## Limitações iniciais
 Reverb e serviços externos de mapas não estão configurados nesta primeira homologação. Não use dados pessoais reais no staging. Migrations não são revertidas automaticamente se a versão falhar; o banco é de testes. Se o receiver falhar, preserve logs e release para diagnóstico; o timer não tenta novamente o mesmo SHA até revisão. A chave SSH de CI anterior pode ser revogada quando a nova entrega for validada.
+
+## Busca de endereços
+- Opcional: configure a variável de ambiente GitHub `VITE_MAPBOX_ACCESS_TOKEN` em `staging` com um token **público** Mapbox `pk.` restrito ao domínio de homologação. Nunca use um token secreto `sk.`. O próximo build da develop usa essa variável; sem ela, o mapa e a localização do dispositivo continuam disponíveis, e a busca fica explicitamente indisponível.

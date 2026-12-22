@@ -140,6 +140,18 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
     else onSaveNewDestinationChange(false)
   }
 
+  function focusDestinationAfterOrigin() {
+    if (form.destination_source !== 'specific' || form.destination_location) return
+    window.requestAnimationFrame(() => {
+      const destination = document.getElementById('route-select-destination')
+      destination?.focus({ preventScroll: true })
+      destination?.scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      })
+    })
+  }
+
   function handleSectionKeyDown(event: KeyboardEvent<HTMLDivElement>, section: keyof typeof openSections) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
@@ -593,7 +605,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
               )}
             </fieldset>
           )}
-          <div className="route-fields">
+          <div className={`route-fields${form.delivery_mode === 'real' ? ' route-fields-real' : ''}`}>
             {form.delivery_mode === 'playful' ? (
               <div className="endpoint-location-field">
                 <label htmlFor="playful-origin">Origem</label>
@@ -601,7 +613,20 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
                 <small>Um reino, uma lembrança ou um sentimento.</small>
               </div>
             ) : (
-              <EndpointLocationField label="Origem" location={form.origin_location} fallback={locations[0]} savedLocations={savedLocations} onSavedLocation={(location) => selectSavedLocation('origin', location)} onChange={(location) => onEndpointChange('origin', location)} canSave={canSaveNewItems} saveNewLocation={saveNewOrigin} onSaveNewLocationChange={onSaveNewOriginChange} />
+              <EndpointLocationField
+                kind="origin"
+                label="Origem"
+                location={form.origin_location}
+                otherLocation={form.destination_source === 'specific' ? form.destination_location : null}
+                fallback={locations[0]}
+                savedLocations={savedLocations}
+                onSavedLocation={(location) => selectSavedLocation('origin', location)}
+                onChange={(location) => onEndpointChange('origin', location)}
+                canSave={canSaveNewItems}
+                saveNewLocation={saveNewOrigin}
+                onSaveNewLocationChange={onSaveNewOriginChange}
+                onConfirmed={focusDestinationAfterOrigin}
+              />
             )}
             <span className="route-arrow" aria-hidden="true">→</span>
             {form.delivery_mode === 'playful' ? (
@@ -611,7 +636,19 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
                 <small>Um lugar impossível ou alguém especial.</small>
               </div>
             ) : form.destination_source === 'specific' ? (
-              <EndpointLocationField label="Destino" location={form.destination_location} fallback={locations[1]} savedLocations={savedLocations} onSavedLocation={(location) => selectSavedLocation('destination', location)} onChange={(location) => onEndpointChange('destination', location)} canSave={canSaveNewItems} saveNewLocation={saveNewDestination} onSaveNewLocationChange={onSaveNewDestinationChange} />
+              <EndpointLocationField
+                kind="destination"
+                label="Destino"
+                location={form.destination_location}
+                otherLocation={form.origin_location}
+                fallback={locations[1]}
+                savedLocations={savedLocations}
+                onSavedLocation={(location) => selectSavedLocation('destination', location)}
+                onChange={(location) => onEndpointChange('destination', location)}
+                canSave={canSaveNewItems}
+                saveNewLocation={saveNewDestination}
+                onSaveNewLocationChange={onSaveNewDestinationChange}
+              />
             ) : (
               <div className="endpoint-location-field recipient-destination-confirmation">
                 <label>Destino</label>

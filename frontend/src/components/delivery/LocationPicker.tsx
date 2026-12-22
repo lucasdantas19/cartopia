@@ -17,6 +17,7 @@ interface LocationPickerProps {
   onClear: () => void
   openByDefault?: boolean
   clearLabel?: string
+  confirmSelection?: boolean
 }
 
 interface MapboxFeature {
@@ -27,15 +28,22 @@ interface MapboxFeature {
   geometry?: { coordinates?: [number, number] }
 }
 
-export function LocationPicker({ center, location, onChange, onClear, openByDefault = false, clearLabel = 'remover localização' }: LocationPickerProps) {
+export function LocationPicker({
+  center, location, onChange, onClear, openByDefault = false,
+  clearLabel = 'remover localização', confirmSelection = false,
+}: LocationPickerProps) {
   const searchId = useId()
-  const [open, setOpen] = useState(Boolean(location) && openByDefault)
+  const [open, setOpen] = useState(openByDefault)
   const [mapError, setMapError] = useState(false)
   const [mapReady, setMapReady] = useState(false)
   const [search, setSearch] = useState('')
   const [results, setResults] = useState<MapboxFeature[]>([])
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState('')
+  const mountedRef = useRef(true)
+  const selectionRevision = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
   const markerRef = useRef<Marker | null>(null)
@@ -44,17 +52,38 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
   const onChangeRef = useRef(onChange)
 
   useEffect(() => {
+    if (confirmSelection && (
+      locationRef.current?.latitude !== location?.latitude ||
+      locationRef.current?.longitude !== location?.longitude
+    )) {
+      selectionRevision.current += 1
+    }
     locationRef.current = location
     centerRef.current = center
     onChangeRef.current = onChange
-  }, [location, center, onChange])
+  }, [location, center, onChange, confirmSelection])
 
   useEffect(() => {
-    if (location && openByDefault) window.setTimeout(() => setOpen(true), 0)
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || location?.latitude === undefined || location.longitude === undefined) return
+    const coordinates: Coordinates = [location.longitude, location.latitude]
     const marker = markerRef.current
-    if (!marker || location?.latitude === undefined || location.longitude === undefined) return
-    marker.setLngLat([location.longitude, location.latitude])
-  }, [location, openByDefault])
+    if (!marker) {
+      markerRef.current = new Marker({ color: '#d96d5e' }).setLngLat(coordinates).addTo(map)
+      if (confirmSelection) map.jumpTo({ center: coordinates, zoom: 12 })
+      return
+    }
+    const previous = marker.getLngLat()
+    if (previous.lng !== coordinates[0] || previous.lat !== coordinates[1]) {
+      marker.setLngLat(coordinates)
+      if (confirmSelection) map.jumpTo({ center: coordinates, zoom: 12 })
+    }
+  }, [location, mapReady, confirmSelection])
 
   useEffect(() => {
     if (!open || !containerRef.current) return
@@ -65,7 +94,7 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
         container: containerRef.current,
         style: mapStyle,
         center: locationRef.current?.longitude !== undefined && locationRef.current.latitude !== undefined ? [locationRef.current.longitude, locationRef.current.latitude] : centerRef.current,
-        zoom: locationRef.current ? 8 : 2,
+        zoom: confirmSelection ? 11 : locationRef.current ? 8 : 2,
         attributionControl: { compact: true },
       })
       map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
@@ -84,11 +113,15 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
         const coordinates: Coordinates = [event.lngLat.lng, event.lngLat.lat]
         markerRef.current?.remove()
         markerRef.current = new Marker({ color: '#d96d5e' }).setLngLat(coordinates).addTo(map)
-        onChangeRef.current({
-          label: locationRef.current?.label || 'Ponto escolhido no mapa',
+        selectionRevision.current += 1
+        setLocationError('')
+        const next = {
+          label: confirmSelection ? 'Ponto escolhido no mapa' : locationRef.current?.label || 'Ponto escolhido no mapa',
           longitude: coordinates[0],
           latitude: coordinates[1],
-        })
+        }
+        locationRef.current = next
+        onChangeRef.current(next)
       })
     } catch {
       window.setTimeout(() => setMapError(true), 0)
@@ -101,7 +134,7 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
       map.remove()
       mapRef.current = null
     }
-  }, [open])
+  }, [open, confirmSelection])
 
   async function searchPlaces() {
     const query = search.trim().replaceAll(';', '')
@@ -135,6 +168,8 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
   function selectSearchResult(feature: MapboxFeature) {
     const coordinates = feature.geometry?.coordinates
     if (!coordinates) return
+    selectionRevision.current += 1
+    setLocationError('')
     const label = feature.properties?.full_address || feature.properties?.name || feature.place_name || feature.text || 'Lugar escolhido'
     locationRef.current = { label, longitude: coordinates[0], latitude: coordinates[1] }
     markerRef.current?.remove()
@@ -148,19 +183,158 @@ export function LocationPicker({ center, location, onChange, onClear, openByDefa
     setResults([])
   }
 
-  if (!open) return <button type="button" className="location-picker-trigger" onClick={() => { setMapError(false); setMapReady(false); setOpen(true) }}>＋ escolher localização no mapa</button>
+  function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      setLocationError('Seu navegador não oferece geolocalização. Escolha um ponto no mapa.')
+      return
+    }
+    setLocating(true)
+    setLocationError('')
+    const revision = ++selectionRevision.current
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (!mountedRef.current) return
+        setLocating(false)
+        if (selectionRevision.current !== revision) return
+        const next = {
+          label: 'Minha localização',
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        }
+        const coordinates: Coordinates = [coords.longitude, coords.latitude]
+        const map = mapRef.current
+        locationRef.current = next
+        if (map) {
+          markerRef.current?.remove()
+          markerRef.current = new Marker({ color: '#d96d5e' }).setLngLat(coordinates).addTo(map)
+          map.jumpTo({ center: coordinates, zoom: 15 })
+        }
+        onChangeRef.current(next)
+      },
+      (error) => {
+        if (!mountedRef.current) return
+        setLocating(false)
+        setLocationError(error.code === 1
+          ? 'Permissão de localização negada. Escolha um ponto no mapa ou pesquise um endereço.'
+          : 'Não foi possível obter sua localização. Tente novamente ou marque um ponto no mapa.')
+      },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
+    )
+  }
 
-  return <div className="location-picker">
-    <div className="location-search" role="search">
-      <label htmlFor={searchId}>Pesquisar lugar ou endereço</label>
-      <div className="location-search-row"><input id={searchId} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchPlaces() } }} placeholder="Ex.: Keukenhof, Paris" /><button type="button" className="button secondary" onClick={() => { void searchPlaces() }} disabled={searching}>{searching ? 'Buscando…' : 'Buscar'}</button></div>
-      {results.length > 0 && <div className="location-search-results" role="listbox" aria-label="Resultados da busca">{results.map((result, index) => <button type="button" role="option" key={result.id ?? index} onClick={() => selectSearchResult(result)}>{result.properties?.full_address || result.properties?.name || result.place_name || result.text}</button>)}</div>}
-      {searchError && <small className="location-picker-error" role="status">{searchError}</small>}
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="location-picker-trigger"
+        onClick={() => {
+          setMapError(false)
+          setMapReady(false)
+          setOpen(true)
+        }}
+      >
+        ＋ escolher localização no mapa
+      </button>
+    )
+  }
+
+  const searchAvailable = Boolean(resolveMapboxAccessToken(import.meta.env))
+  return (
+    <div className="location-picker">
+      <div className="location-search" role="search">
+        <label htmlFor={searchId}>Pesquisar lugar ou endereço</label>
+        <div className="location-search-row">
+          <input
+            id={searchId}
+            value={search}
+            disabled={confirmSelection && !searchAvailable}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void searchPlaces()
+              }
+            }}
+            placeholder="Ex.: Avenida Paulista, São Paulo"
+          />
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => { void searchPlaces() }}
+            disabled={searching || (confirmSelection && !searchAvailable)}
+          >
+            {searching ? 'Buscando…' : 'Buscar'}
+          </button>
+        </div>
+        {confirmSelection && !searchAvailable && (
+          <small className="location-search-unavailable">
+            A busca está indisponível. Você pode marcar um ponto no mapa ou usar sua localização.
+          </small>
+        )}
+        {results.length > 0 && (
+          <div className="location-search-results" aria-label="Resultados da busca">
+            {results.map((result, index) => (
+              <button
+                type="button"
+                key={result.id ?? index}
+                onClick={() => selectSearchResult(result)}
+              >
+                {result.properties?.full_address || result.properties?.name || result.place_name || result.text}
+              </button>
+            ))}
+          </div>
+        )}
+        {searchError && <small className="location-picker-error" role="status">{searchError}</small>}
+      </div>
+      {confirmSelection && (
+        <div className="location-picker-map-tools">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={locating}
+            onClick={useCurrentLocation}
+          >
+            {locating ? 'Localizando…' : '⌖ Usar minha localização'}
+          </button>
+          <small>Toque no mapa para posicionar o marcador.</small>
+        </div>
+      )}
+      {locationError && <small className="location-picker-error" role="status">{locationError}</small>}
+      <div className="location-picker-map-shell">
+        <div ref={containerRef} className="location-picker-map" aria-label="Mapa para escolher a localização" />
+        {!mapReady && !mapError && <p className="location-picker-status" role="status">Carregando mapa…</p>}
+        {mapError && (
+          <p className="location-picker-status error" role="status">
+            Não foi possível carregar o mapa. {searchAvailable ? 'Você ainda pode pesquisar um lugar acima.' : 'Tente usar sua localização.'}
+          </p>
+        )}
+      </div>
+      <div className="location-picker-fields">
+        <input
+          aria-label="Nome da localização"
+          maxLength={160}
+          value={location?.label ?? ''}
+          disabled={confirmSelection && !location}
+          placeholder="Nome do lugar ou momento"
+          onChange={(event) => onChange({
+            label: event.target.value,
+            latitude: location?.latitude,
+            longitude: location?.longitude,
+          })}
+        />
+        {location && !confirmSelection && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setOpen(false)
+              onClear()
+            }}
+          >
+            {clearLabel}
+          </button>
+        )}
+      </div>
     </div>
-    <div className="location-picker-map-shell"><div ref={containerRef} className="location-picker-map" aria-label="Mapa para escolher a localização da etapa" />{!mapReady && !mapError && <p className="location-picker-status" role="status">Carregando mapa…</p>}{mapError && <p className="location-picker-status error" role="status">Não foi possível carregar o mapa. Você ainda pode pesquisar um lugar acima.</p>}</div>
-    <div className="location-picker-fields">
-      <input aria-label="Nome da localização" value={location?.label ?? ''} placeholder="Nome do lugar ou momento" onChange={(event) => onChange({ label: event.target.value, latitude: location?.latitude, longitude: location?.longitude })} />
-      {location && <button type="button" className="text-button" onClick={() => { setOpen(false); onClear() }}>{clearLabel}</button>}
-    </div>
-  </div>
+  )
 }
