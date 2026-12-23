@@ -1,4 +1,5 @@
 import type { AccessRole } from '../../domain/delivery/types'
+import { whatsappShareUrl } from '../../domain/delivery/shareLinks'
 
 interface CreatedDelivery {
   publicId: string
@@ -50,18 +51,15 @@ export function DeliveryCreationSuccess({ created, copied, copyError, onCopy, on
         <button className="button primary" type="button" onClick={() => void shareRecipientLink()}>
           Compartilhar com o destinatário
         </button>
+        <a
+          className="button secondary"
+          href={whatsappShareUrl(created.recipientUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Enviar pelo WhatsApp
+        </a>
         <p>Envie em uma conversa privada. Quem tiver este link poderá acessar a entrega.</p>
-        {typeof navigator.share !== 'function' && (
-          <a
-            className="button secondary"
-            href="https://web.whatsapp.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => onCopy(created.recipientUrl, 'recipient')}
-          >
-            Copiar link e abrir WhatsApp Web
-          </a>
-        )}
         <div className="share-box">
           <div>
             <label htmlFor="recipient-share-link">Ou envie este link</label>
