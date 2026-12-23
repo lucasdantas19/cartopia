@@ -3,7 +3,7 @@ import { AttributionControl, LngLatBounds, Map, Marker, NavigationControl, setWo
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { ActiveMapDelivery } from '../../domain/account/types'
 import { activeMapColors, activeMapPosition, activeMapRoute } from './activeMapRoutes'
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 setWorkerUrl(mapWorkerUrl)
@@ -15,8 +15,10 @@ type Props = {
 }
 
 export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props) {
+  const { lookup: getCourier } = useCouriers()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
+  const styleReady = useRef(false)
   const markersRef = useRef<Marker[]>([])
   const fittedDeliveriesRef = useRef('')
   const [mapError, setMapError] = useState(false)
@@ -48,6 +50,8 @@ export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props)
     return () => {
       markersRef.current.forEach((marker) => marker.remove())
       markersRef.current = []
+      styleReady.current = false
+      fittedDeliveriesRef.current = ''
       mapRef.current = null
       map.remove()
     }
@@ -65,10 +69,11 @@ export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props)
 
     function draw() {
       if (!active || !map) return
+      styleReady.current = true
       markersRef.current.forEach((marker) => marker.remove())
       markersRef.current = []
 
-      for (let index = 0; index < 5; index++) {
+      for (let index = 0; index < activeMapColors.length; index++) {
         const layerId = `active-route-${index}`
         if (map.getLayer(layerId)) map.removeLayer(layerId)
         if (map.getSource(layerId)) map.removeSource(layerId)
@@ -152,7 +157,8 @@ export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props)
       frame = window.requestAnimationFrame(animate)
     }
 
-    if (map.isStyleLoaded()) draw()
+    // Source updates can temporarily unset isStyleLoaded after the one-time load event.
+    if (styleReady.current || map.isStyleLoaded()) draw()
     else map.once('load', draw)
 
     return () => {
@@ -160,7 +166,7 @@ export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props)
       window.cancelAnimationFrame(frame)
       map.off('load', draw)
     }
-  }, [deliveries, selectedId, onSelect])
+  }, [deliveries, selectedId, onSelect, getCourier])
 
   return (
     <div className="active-map-wrapper">

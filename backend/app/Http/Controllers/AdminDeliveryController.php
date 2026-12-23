@@ -2,13 +2,62 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\ActiveMapDeliveryResource;
 use App\Models\Delivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 class AdminDeliveryController extends Controller
 {
+    private const MAP_LIMIT = 5;
+
+    public function sentCount(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
+        ]);
+        $query = Delivery::query()->where('starts_at', '<=', CarbonImmutable::now('UTC'));
+        if (isset($filters['user_id'])) {
+            $query->where('user_id', $filters['user_id']);
+        }
+        if (isset($filters['from'])) {
+            $query->where('starts_at', '>=', CarbonImmutable::parse($filters['from'], 'UTC'));
+        }
+        if (isset($filters['to'])) {
+            $query->where('starts_at', '<', CarbonImmutable::parse($filters['to'], 'UTC')->addDay());
+        }
+
+        $counts = $query->selectRaw('COUNT(*) AS total, COUNT(opened_at) AS opened')
+            ->selectRaw('COUNT(*) FILTER (WHERE arrives_at <= ?) AS arrived', [CarbonImmutable::now('UTC')])
+            ->toBase()->first();
+
+        return response()->json(['data' => $counts]);
+    }
+
+    public function activeMap(): JsonResponse
+    {
+        $now = CarbonImmutable::now('UTC');
+        $deliveries = Delivery::query()
+            ->where('starts_at', '<=', $now)
+            ->where('arrives_at', '>', $now)
+            ->whereNotNull('origin_location')
+            ->whereNotNull('destination_location')
+            ->whereRaw("((origin_location->>'latitude')::float, (origin_location->>'longitude')::float)
+                <> ((destination_location->>'latitude')::float, (destination_location->>'longitude')::float)")
+            ->orderBy('arrives_at')
+            ->orderBy('id')
+            ->limit(self::MAP_LIMIT)
+            ->get(['public_id', 'recipient_name', 'courier', 'origin', 'destination',
+                'origin_location', 'destination_location', 'starts_at', 'arrives_at']);
+
+        return ActiveMapDeliveryResource::collection($deliveries)
+            ->additional(['meta' => ['limit' => self::MAP_LIMIT]])->response();
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = trim((string) $request->query('q', ''));
@@ -67,6 +116,8 @@ class AdminDeliveryController extends Controller
         $recipientToken = bin2hex(random_bytes(32));
         $senderToken = bin2hex(random_bytes(32));
         $delivery->forceFill([
+            'recipient_access_token_encrypted' => Crypt::encryptString($recipientToken),
+            'sender_access_token_encrypted' => Crypt::encryptString($senderToken),
             'access_token_hash' => hash('sha256', $recipientToken),
             'sender_access_token_hash' => hash('sha256', $senderToken),
         ])->save();

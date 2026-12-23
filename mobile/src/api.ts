@@ -351,3 +351,7 @@ export function submitDeliveryChallenge(publicId: string, token: string, answer:
 export function resetDeliveryChallenge(publicId: string, token: string) {
   return request<{ data: { reset: boolean; attempts_remaining: number } }>(`/deliveries/${encodeURIComponent(publicId)}/challenge/reset`, { method: 'POST' }, token)
 }
+
+export function fetchCouriers() {
+  return request<{ data: { code: string; label: string; active: boolean; art: string }[] }>('/couriers')
+}

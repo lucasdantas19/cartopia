@@ -48,7 +48,7 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['data' => $request->user()->only(['id', 'name', 'email'])]);
+        return response()->json(['data' => $request->user()->only(['id', 'name', 'email', 'email_verified_at'])]);
     }
 
     private function authenticatedResponse(User $user, int $status = 200): JsonResponse
@@ -56,6 +56,6 @@ class AuthController extends Controller
         $token = Str::random(64);
         $user->forceFill(['api_token_hash' => hash('sha256', $token)])->save();
 
-        return response()->json(['data' => $user->only(['id', 'name', 'email']), 'token' => $token], $status);
+        return response()->json(['data' => $user->only(['id', 'name', 'email', 'email_verified_at']), 'token' => $token], $status);
     }
 }

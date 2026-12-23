@@ -17,6 +17,9 @@ class StoreDeliveryRequest extends FormRequest
     {
         return [
             'message' => ['required', 'string', 'max:10000'],
+            'photos' => ['sometimes', 'array', 'max:3'],
+            'photos.*.data' => ['required', 'string', 'max:750000', 'regex:/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
+            'photos.*.caption' => ['nullable', 'string', 'max:120'],
             'sender_name' => ['nullable', 'string', 'max:120'],
             'recipient_name' => ['required', 'string', 'max:120'],
             'recipient_email' => ['nullable', 'email', 'max:255'],
@@ -35,7 +38,7 @@ class StoreDeliveryRequest extends FormRequest
             'destination_location.latitude' => ['required_with:destination_location', 'numeric', 'between:-90,90'],
             'destination_location.longitude' => ['required_with:destination_location', 'numeric', 'between:-180,180'],
             'route_visibility' => ['sometimes', 'string', Rule::in(['full', 'progressive'])],
-            'courier' => ['sometimes', 'string', Rule::in(config('deliveries.couriers'))],
+            'courier' => ['sometimes', 'string', Rule::exists('couriers', 'code')->where('active', true)],
             'arrival_at' => [
                 'nullable',
                 'date',
@@ -76,6 +79,28 @@ class StoreDeliveryRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
+            $photos = $this->input('photos', []);
+            if (! is_array($photos)) {
+                $photos = [];
+            }
+            foreach ($photos as $index => $photo) {
+                if (! is_array($photo) || ! is_string($photo['data'] ?? null)) {
+                    continue;
+                }
+                $encoded = substr($photo['data'], strpos($photo['data'], ',') + 1);
+                $binary = base64_decode($encoded, true);
+                $image = $binary === false ? false : @getimagesizefromstring($binary);
+                $mime = $image['mime'] ?? null;
+                $width = $image[0] ?? 0;
+                $height = $image[1] ?? 0;
+                if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)
+                    || $width > 5000
+                    || $height > 5000
+                    || $width * $height > 16_000_000) {
+                    $validator->errors()->add("photos.$index.data", 'Envie uma imagem JPEG, PNG ou WebP válida.');
+                }
+            }
+
             $originLocation = $this->input('origin_location');
             $destinationLocation = $this->input('destination_location');
             $source = $this->input('destination_source', 'specific');

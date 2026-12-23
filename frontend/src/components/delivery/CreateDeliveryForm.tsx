@@ -6,7 +6,9 @@ import { handleCourierImageError } from './courierImage'
 import { LocationPicker } from './LocationPicker'
 import { EndpointLocationField } from './EndpointLocationField'
 import { JourneyPreview } from './JourneyPreview'
-import { couriers } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
+import { ImageAttachments } from './ImageAttachments'
+import type { LetterPhoto } from './ImageAttachments'
 import { locations } from '../../domain/delivery/locations'
 import type { CreateDeliveryInput, CreateDeliveryStep, DestinationSource } from '../../domain/delivery/types'
 import type { RecipientDeliveryOptions, SavedLocation, SavedRecipient } from '../../domain/account/types'
@@ -50,6 +52,7 @@ interface CreateDeliveryFormProps {
   submitting: boolean
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onFieldChange: (field: keyof CreateDeliveryInput, value: string | number) => void
+  onPhotosChange: (photos: LetterPhoto[]) => void
   onEndpointChange: (kind: 'origin' | 'destination', location: { label: string; latitude: number; longitude: number }) => void
   onAdventureChange: (enabled: boolean) => void
   onDeliveryModeChange: (mode: 'real' | 'playful') => void
@@ -78,7 +81,14 @@ function toLocalDateTimeInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedStepChange, adventureEnabled, error, fieldErrors, submitting, onSubmit, onFieldChange, onEndpointChange, onAdventureChange, onDeliveryModeChange, onUnlockTypeChange, onStepChange, onStepLocationChange, onAddStep, onRemoveStep, onMoveStep, savedLocations, savedRecipients, recipientOptions, onCheckRecipientOptions, onDestinationSourceChange, canSaveNewItems, saveNewRecipient, onSaveNewRecipientChange, saveNewOrigin, onSaveNewOriginChange, saveNewDestination, onSaveNewDestinationChange }: CreateDeliveryFormProps) {
+export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedStepChange, adventureEnabled, error, fieldErrors, submitting, onSubmit, onFieldChange, onPhotosChange, onEndpointChange, onAdventureChange, onDeliveryModeChange, onUnlockTypeChange, onStepChange, onStepLocationChange, onAddStep, onRemoveStep, onMoveStep, savedLocations, savedRecipients, recipientOptions, onCheckRecipientOptions, onDestinationSourceChange, canSaveNewItems, saveNewRecipient, onSaveNewRecipientChange, saveNewOrigin, onSaveNewOriginChange, saveNewDestination, onSaveNewDestinationChange }: CreateDeliveryFormProps) {
+  const { active: couriers, records } = useCouriers()
+  useEffect(() => {
+    if (records.length && !couriers.some((item) => item.code === form.courier)) {
+      onFieldChange('courier', couriers[0].code)
+    }
+  }, [couriers, records, form.courier, onFieldChange])
+
   const formRef = useRef<HTMLFormElement>(null)
   const [openSections, setOpenSections] = useState<FormSectionState>({ message: true, courier: false, adventure: false })
   const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({})
@@ -517,6 +527,7 @@ export function CreateDeliveryForm({ form, creationMode, guidedStep, onGuidedSte
             </div>
             {messageError && <FieldError id="message-error" messages={[messageError]} />}
           </div>
+          <ImageAttachments photos={form.photos ?? []} onChange={onPhotosChange} />
           {creationMode === 'guided' && senderField}
         </div>
       </div>

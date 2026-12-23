@@ -24,7 +24,11 @@ export function DeliveryCreationSuccess({ created, copied, copyError, onCopy, on
       return
     }
     try {
-      await navigator.share({ title: 'Uma carta para você', url: created.recipientUrl })
+      await navigator.share({
+        title: 'Uma carta para você',
+        text: 'Uma surpresa está a caminho! Acompanhe a viagem e abra sua carta quando ela chegar. 💌',
+        url: created.recipientUrl,
+      })
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         onCopy(created.recipientUrl, 'recipient')
@@ -46,6 +50,18 @@ export function DeliveryCreationSuccess({ created, copied, copyError, onCopy, on
         <button className="button primary" type="button" onClick={() => void shareRecipientLink()}>
           Compartilhar com o destinatário
         </button>
+        <p>Envie em uma conversa privada. Quem tiver este link poderá acessar a entrega.</p>
+        {typeof navigator.share !== 'function' && (
+          <a
+            className="button secondary"
+            href="https://web.whatsapp.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => onCopy(created.recipientUrl, 'recipient')}
+          >
+            Copiar link e abrir WhatsApp Web
+          </a>
+        )}
         <div className="share-box">
           <div>
             <label htmlFor="recipient-share-link">Ou envie este link</label>

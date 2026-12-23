@@ -1,4 +1,4 @@
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { formatRemaining, instant } from '../../utils/dateTime'
 import { progressMarkerTransform } from '../../utils/progressVisual'
 import { handleCourierImageError } from '../delivery/courierImage'
@@ -14,6 +14,7 @@ interface JourneyProgressProps {
 }
 
 export function JourneyProgress({ originLabel, destinationLabel, progress, courier, startsAt, arrivesAt, now }: JourneyProgressProps) {
+  const { lookup: getCourier } = useCouriers()
   const courierOption = getCourier(courier)
   const journeyTiming = now < instant(startsAt)
     ? formatRemaining(startsAt, now).replace('Chega em', 'Parte em')

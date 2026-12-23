@@ -49,6 +49,7 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
   const [error, setError] = useState('')
   const [opening, setOpening] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [messagePhotos, setMessagePhotos] = useState<{ data: string; caption: string }[]>([])
   const [messageError, setMessageError] = useState('')
   const [challenge, setChallenge] = useState<{ type: 'none' | 'password' | 'hangman'; solved: boolean; attemptsRemaining: number; pattern?: string; guessedLetters?: string[]; wrongLetters?: string[] } | null>(null)
   const [challengeError, setChallengeError] = useState('')
@@ -128,6 +129,7 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
     try {
       const response = await openDeliveryMessage(publicId, auth.token)
       setMessage(response.data.message)
+      setMessagePhotos(response.data.photos ?? [])
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 404) {
         removeAccessToken(publicId, window.sessionStorage, auth.role)
@@ -211,6 +213,11 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
             canOpen={canOpen}
             opening={false}
             message={message}
+            photos={messagePhotos}
+            recipientName={delivery.recipient_name}
+            senderName={delivery.sender_name}
+            destination={delivery.destination}
+            deliveredAt={delivery.arrives_at}
             error={messageError}
             onOpen={() => undefined}
             onCreate={onCreate}
@@ -260,6 +267,11 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
         canOpen={canOpen}
         opening={opening}
         message={message}
+        photos={messagePhotos}
+        recipientName={delivery.recipient_name}
+        senderName={delivery.sender_name}
+        destination={delivery.destination}
+        deliveredAt={delivery.arrives_at}
         error={messageError}
         onOpen={() => { void revealMessage() }}
         onCreate={onCreate}

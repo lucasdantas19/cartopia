@@ -1,3 +1,4 @@
+import type { CourierRecord } from '../domain/delivery/couriers'
 import type {
   CreateDeliveryInput,
   CreateDeliveryResponse,
@@ -319,5 +320,38 @@ export function fetchAdminUsers(token: string, query = '', page = 1) {
 export function fetchAdminUser(userId: number, token: string) {
   return request<{ data: AdminUserDetails }>(`/admin/users/${userId}`, {
     headers: adminHeaders(token),
+  })
+}
+
+export function fetchCouriers() {
+  return request<{ data: CourierRecord[] }>('/couriers')
+}
+
+export function changeCourier(token: string, item: CourierRecord, method: 'POST' | 'PUT' | 'DELETE') {
+  const path = method === 'POST' ? '' : '/' + encodeURIComponent(item.code)
+  return request<{ data: CourierRecord[] }>('/admin/couriers' + path, {
+    method,
+    headers: adminHeaders(token),
+    body: method === 'DELETE' ? undefined : JSON.stringify(item),
+  })
+}
+
+export function fetchSentCount(token: string, user: string, from: string, to: string) {
+  const filters = new URLSearchParams({ user_id: user, from, to })
+  return request<{ data: { total: number; arrived: number; opened: number } }>(`/admin/sent-count?${filters}`, {
+    headers: adminHeaders(token),
+  })
+}
+
+export function fetchAdminMap(token: string) {
+  return request<{ data: ActiveMapDelivery[]; meta: { limit: number } }>('/admin/active-map-deliveries', {
+    headers: adminHeaders(token),
+  })
+}
+
+export function verifyEmail(code?: string) {
+  return request(code ? '/auth/email/confirm' : '/auth/email/send', {
+    method: 'POST',
+    body: code ? JSON.stringify({ code }) : undefined,
   })
 }

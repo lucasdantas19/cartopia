@@ -1,3 +1,4 @@
+import { useCouriers } from '../src/useCouriers'
 import { colors } from '../src/theme'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as Clipboard from 'expo-clipboard'
@@ -29,22 +30,8 @@ import { useSession } from '../src/context/SessionContext'
 import { arrivalLabel, deliveryProgressPercent, deliveryStatusLabel } from '../src/trackingDisplay'
 import { deliveryMapRoute } from '../src/trackingMap'
 
-const couriers = {
-  'paper-swallow': {
-    name: 'Andorinha de Papel',
-    image: require('../assets/couriers/paper-swallow-icon.png'),
-  },
-  'postal-cat': {
-    name: 'Gatinho Carteiro',
-    image: require('../assets/couriers/postal-cat-icon.png'),
-  },
-  'little-dragon': {
-    name: 'Dragão Mensageiro',
-    image: require('../assets/couriers/little-dragon-icon.png'),
-  },
-}
-
 export default function TrackScreen() {
+  const { all: couriers } = useCouriers()
   const params = useLocalSearchParams<{ publicId?: string; token?: string; fromAccount?: string; view?: string }>()
   const router = useRouter()
   const { session, sessionExpired } = useSession()
@@ -325,7 +312,7 @@ export default function TrackScreen() {
   }
 
   const progress = delivery ? deliveryProgressPercent(delivery.progress) : 0
-  const courier = delivery ? couriers[delivery.courier as keyof typeof couriers] : undefined
+  const courier = delivery ? couriers.find((item) => item.code === delivery.courier) : undefined
   const arrival = delivery ? arrivalLabel(delivery.arrives_at) : null
   const mapAvailable = Platform.OS !== 'web' && Boolean(delivery && deliveryMapRoute(delivery))
 
@@ -453,7 +440,7 @@ export default function TrackScreen() {
                   <Image accessible={false} source={courier.image} style={styles.courierImage} />
                   <View style={styles.courierInfo}>
                     <Text style={styles.sectionEyebrow}>ENTREGADOR</Text>
-                    <Text style={styles.courierName}>{courier.name}</Text>
+                    <Text style={styles.courierName}>{courier.label}</Text>
                   </View>
                 </View>
               ) : null}

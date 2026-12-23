@@ -64,3 +64,11 @@ test('accepts guided-flow draft stages while keeping legacy draft compatibility'
   assert.deepEqual(parseDraft(JSON.stringify({ ...draft, stage: 2 })), { ...draft, stage: 2 })
   assert.equal(parseDraft(JSON.stringify({ ...draft, stage: 4 })), null)
 })
+
+test('preserves catalog codes in drafts and rejects malformed codes', () => {
+  const custom = { ...draft, courier: 'gato-azul' }
+  assert.deepEqual(parseDraft(JSON.stringify(custom)), custom)
+  for (const courier of ['', '../icon', 'a'.repeat(49), 'dois--tracos']) {
+    assert.equal(parseDraft(JSON.stringify({ ...draft, courier })), null)
+  }
+})

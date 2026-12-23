@@ -1,5 +1,5 @@
 import type { CreateDeliveryInput } from '../../domain/delivery/types'
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { handleCourierImageError } from './courierImage'
 
 interface DeliverySummaryProps {
@@ -76,6 +76,7 @@ function getLocationLabel(form: CreateDeliveryInput, kind: 'origin' | 'destinati
 }
 
 export function DeliverySummary({ form, adventureEnabled }: DeliverySummaryProps) {
+  const { lookup: getCourier } = useCouriers()
   const courier = getCourier(form.courier)
   const duration = getTotalDuration(form)
   const arrivalAt = form.arrival_at ? new Date(form.arrival_at) : null

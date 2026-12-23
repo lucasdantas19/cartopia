@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\ActiveMapDeliveryResource;
 use App\Models\Delivery;
 use App\Models\DeliveryPreference;
 use App\Models\User;
@@ -19,10 +20,7 @@ class AccountDeliveryController extends AccountController
 
         return response()->json(['data' => [
             'incoming' => Delivery::query()
-                ->where(function ($query) use ($user): void {
-                    $query->where('recipient_user_id', $user->id)
-                        ->orWhereRaw('LOWER(recipient_email) = ?', [strtolower($user->email)]);
-                })
+                ->receivedBy($user)
                 ->where('arrives_at', '<=', $arrived)
                 ->whereNull('opened_at')
                 ->count(),
@@ -43,8 +41,7 @@ class AccountDeliveryController extends AccountController
             ->where('arrives_at', '>', $now)
             ->where(function ($query) use ($user): void {
                 $query->where('user_id', $user->id)
-                    ->orWhere('recipient_user_id', $user->id)
-                    ->orWhereRaw('LOWER(recipient_email) = ?', [strtolower($user->email)])
+                    ->orWhere(fn ($recipient) => $recipient->receivedBy($user))
                     ->orWhereHas('trackedByUsers', fn ($tracked) => $tracked->where('user_id', $user->id));
             })
             ->orderBy('arrives_at')
@@ -52,19 +49,7 @@ class AccountDeliveryController extends AccountController
             ->limit(5)
             ->get();
 
-        return response()->json(['data' => $deliveries->map(fn (Delivery $delivery): array => [
-            'public_id' => $delivery->public_id,
-            'recipient_name' => $delivery->recipient_name,
-            'courier' => $delivery->courier,
-            'origin' => $delivery->origin,
-            'destination' => $delivery->destination,
-            'origin_location' => $delivery->origin_location,
-            'destination_location' => $delivery->destination_location,
-            'starts_at' => $delivery->starts_at?->toISOString(),
-            'arrives_at' => $delivery->arrives_at?->toISOString(),
-            'status' => $delivery->status(),
-            'progress' => $delivery->progress(),
-        ])]);
+        return ActiveMapDeliveryResource::collection($deliveries)->response();
     }
 
     public function deliveries(Request $request): JsonResponse
@@ -140,10 +125,7 @@ class AccountDeliveryController extends AccountController
         ]);
         $user = $request->user();
         $now = CarbonImmutable::now('UTC');
-        $query = Delivery::query()->where(function ($query) use ($user): void {
-            $query->where('recipient_user_id', $user->id)
-                ->orWhereRaw('LOWER(recipient_email) = ?', [strtolower($user->email)]);
-        })->where('arrives_at', '<=', $now);
+        $query = Delivery::query()->receivedBy($user)->where('arrives_at', '<=', $now);
 
         if (($filters['opened'] ?? null) === 'true') {
             $query->whereNotNull('opened_at');
@@ -203,10 +185,7 @@ class AccountDeliveryController extends AccountController
     public function incomingDeliveryToken(Request $request, string $publicId): JsonResponse
     {
         $delivery = Delivery::where('public_id', $publicId)
-            ->where(function ($query) use ($request): void {
-                $query->where('recipient_user_id', $request->user()->id)
-                    ->orWhereRaw('LOWER(recipient_email) = ?', [strtolower($request->user()->email)]);
-            })
+            ->receivedBy($request->user())
             ->firstOrFail();
 
         return response()->json(['data' => [
@@ -245,7 +224,7 @@ class AccountDeliveryController extends AccountController
     public function recipientDeliveryOptions(Request $request): JsonResponse
     {
         $data = $request->validate(['recipient_email' => ['required', 'email', 'max:255']]);
-        $recipient = User::whereRaw('LOWER(email) = ?', [strtolower($data['recipient_email'])])->first();
+        $recipient = User::whereNotNull('email_verified_at')->whereRaw('LOWER(email) = ?', [strtolower($data['recipient_email'])])->first();
 
         if ($recipient === null || ! $recipient->allow_contact_delivery) {
             return response()->json(['data' => [

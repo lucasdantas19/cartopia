@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Delivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class CreateDelivery
@@ -24,7 +25,7 @@ class CreateDelivery
             ? CarbonImmutable::parse($attributes['arrival_at'])->utc()
             : null;
         $finalDurationMinutes = $attributes['final_duration_minutes'] ?? null;
-        $courier = $attributes['courier'] ?? config('deliveries.couriers.0');
+        $courier = $attributes['courier'] ?? DB::table('couriers')->where('active', true)->orderBy('id')->value('code');
         $routeVisibility = $attributes['route_visibility'] ?? 'full';
         $unlockType = $attributes['unlock_type'] ?? 'none';
         $unlockPassword = $attributes['unlock_password'] ?? null;

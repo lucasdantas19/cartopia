@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import type { AccessRole } from '../../domain/delivery/types'
 import { canInviteLetterCreation } from '../../utils/letterReveal'
 
@@ -11,18 +11,33 @@ interface LetterRevealProps {
   canOpen: boolean
   opening: boolean
   message: string | null
+  photos: { data: string; caption: string }[]
+  recipientName: string
+  senderName: string | null
+  destination: string
+  deliveredAt: string
   error: string
   onOpen: () => void
   onCreate: () => void
 }
 
-function EnvelopeScene({ message, state, onOpened }: { message: string | null; state: VisualState; onOpened: () => void }) {
+function EnvelopeScene({ message, photos, state, onOpened }: { message: string | null; photos: { data: string; caption: string }[]; state: VisualState; onOpened: () => void }) {
   return (
     <div className={`letter-stage ${state}`}>
       {message !== null && (
         <div className="letter-paper" onAnimationEnd={(event) => { if (event.animationName === 'paper-emerge') onOpened() }}>
           <p className="letter-label">Uma carta para você</p>
           <p className="letter-message">{message}</p>
+          {photos.length > 0 && (
+            <div className="letter-photo-gallery" aria-label="Fotos desta carta">
+              {photos.map((photo, index) => (
+                <figure className="polaroid" key={index}>
+                  <img src={photo.data} alt={photo.caption || `Foto ${index + 1} da carta`} />
+                  {photo.caption && <figcaption>{photo.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          )}
           <span className="letter-signature">Com carinho, Cartopia ✦</span>
         </div>
       )}
@@ -50,16 +65,46 @@ export function LetterReveal({
   canOpen,
   opening,
   message,
+  photos,
+  recipientName,
+  senderName,
+  destination,
+  deliveredAt,
   error,
   onOpen,
   onCreate,
 }: LetterRevealProps) {
+  const { lookup: getCourier } = useCouriers()
   const [visualState, setVisualState] = useState<VisualState>(() => initialVisualState(message))
 
   if (message !== null) {
     return (
       <article className="letter-reveal-card" aria-live="polite">
-        <EnvelopeScene message={message} state={visualState} onOpened={() => setVisualState('opened')} />
+        <EnvelopeScene message={message} photos={photos} state={visualState} onOpened={() => setVisualState('opened')} />
+        <section className="print-letter" aria-label="Versão para impressão">
+          <header>
+            <span className="print-brand">✉ Cartopia</span>
+            <p>Uma carta para guardar</p>
+          </header>
+          <p className="print-destination">Para <strong>{recipientName}</strong></p>
+          <p className="print-destination">Destino <strong>{destination}</strong></p>
+          <p className="print-date">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(new Date(deliveredAt))}</p>
+          <p className="print-message">{message}</p>
+          {photos.length > 0 && (
+            <div className="print-photo-gallery">
+              {photos.map((photo, index) => (
+                <figure className="polaroid" key={index}>
+                  <img src={photo.data} alt={photo.caption || `Foto ${index + 1} da carta`} />
+                  {photo.caption && <figcaption>{photo.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          )}
+          <footer>Com carinho{senderName ? `, ${senderName}` : ''} · Cartopia</footer>
+        </section>
+        <button className="button secondary print-letter-action" type="button" onClick={() => window.print()}>
+          Imprimir ou salvar como PDF
+        </button>
         {canInviteLetterCreation(accessRole, message, visualState) && (
           <aside className="letter-create-invitation" aria-label="Criar uma carta">
             <div>
@@ -86,7 +131,7 @@ export function LetterReveal({
       <p className="arrival-kicker">A aventura terminou</p>
       <h2>Sua surpresa chegou!</h2>
       <p>O último carimbo foi registrado. A mensagem está pronta para ser descoberta.</p>
-      <EnvelopeScene message={null} state="closed" onOpened={() => undefined} />
+      <EnvelopeScene message={null} photos={[]} state="closed" onOpened={() => undefined} />
       <button className="button primary" type="button" disabled={opening} aria-busy={opening} onClick={onOpen}>
         {opening ? 'Abrindo minha carta…' : 'Abrir minha carta'}
       </button>
@@ -96,7 +141,7 @@ export function LetterReveal({
   }
 
   return <section className="message-card" aria-live="polite">
-    <EnvelopeScene message={null} state="closed" onOpened={() => undefined} />
+    <EnvelopeScene message={null} photos={[]} state="closed" onOpened={() => undefined} />
     <h2>A mensagem está viajando.</h2>
     <p>O courier ainda está percorrendo a rota. A carta será liberada quando chegar ao destino.</p>
     <button className="button primary" type="button" disabled>Aguardando chegada</button>

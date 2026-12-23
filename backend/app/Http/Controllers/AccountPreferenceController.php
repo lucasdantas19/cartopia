@@ -30,7 +30,7 @@ class AccountPreferenceController extends AccountController
             'location_id' => ['required', 'integer'],
         ]);
         $user = $request->user();
-        $sender = User::whereRaw('LOWER(email) = ?', [strtolower($data['sender_email'])])->firstOrFail();
+        $sender = User::whereNotNull('email_verified_at')->whereRaw('LOWER(email) = ?', [strtolower($data['sender_email'])])->firstOrFail();
         $location = $user->savedLocations()->findOrFail($data['location_id']);
 
         if ($sender->id === $user->id) {

@@ -1,4 +1,4 @@
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { formatRemaining, instant } from '../../utils/dateTime'
 import { progressMarkerTransform } from '../../utils/progressVisual'
 import { handleCourierImageError } from '../delivery/courierImage'
@@ -14,6 +14,7 @@ interface PlayfulJourneyProps {
 }
 
 export function PlayfulJourney({ originLabel, destinationLabel, progress, courier, startsAt, arrivesAt, now }: PlayfulJourneyProps) {
+  const { lookup: getCourier } = useCouriers()
   const courierOption = getCourier(courier)
   const journeyProgress = Math.max(0, Math.min(100, Number.isFinite(progress) ? progress : 0))
   const journeyTiming = now < instant(startsAt)

@@ -1,3 +1,4 @@
+import { VerifyEmail } from '../components/account/VerifyEmail'
 import { accountSections, type AccountSection } from '../utils/accountNavigation'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -484,6 +485,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
             <h1 ref={headingRef} tabIndex={-1}>{currentSection.label}</h1>
             <p>{currentSection.description}</p>
           </header>
+          {account?.user.email_verified_at === null && (
+            <VerifyEmail email={account.user.email} onVerified={() => void refresh()} />
+          )}
           {error && <p className="error-message" role="alert">{error}</p>}
           {notice && <p className="success-message" role="status">{notice}</p>}
           {!account && (

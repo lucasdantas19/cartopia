@@ -137,6 +137,12 @@ it('lists deliveries and regenerates links while invalidating previous tokens', 
     expect($links['recipient_path'])->toContain('/d/'.$publicId.'#token=')
         ->and($links['sender_path'])->toContain('&role=sender');
 
+    $recipientToken = explode('#token=', $links['recipient_path'])[1];
+    $senderToken = explode('&', explode('#token=', $links['sender_path'])[1])[0];
+    $this->withToken($senderToken)->getJson('/api/deliveries/'.$publicId.'/recipient-share-link')
+        ->assertOk()->assertJsonPath('data.recipient_access_token', $recipientToken);
+    $this->withToken($recipientToken)->getJson('/api/deliveries/'.$publicId)->assertOk();
+
     $this->withToken($oldRecipientToken)
         ->getJson('/api/deliveries/'.$publicId)
         ->assertNotFound();

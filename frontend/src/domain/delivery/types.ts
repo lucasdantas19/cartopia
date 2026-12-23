@@ -1,7 +1,7 @@
 // Contratos compartilhados do domínio de entregas.
 export type DeliveryStatus = 'SCHEDULED' | 'IN_TRANSIT' | 'DELIVERED'
 export type AccessRole = 'sender' | 'recipient'
-export type CourierCode = 'paper-swallow' | 'postal-cat' | 'little-dragon'
+export type CourierCode = string
 export type RouteVisibility = 'full' | 'progressive'
 export type DestinationSource = 'specific' | 'recipient_default' | 'contact_preference'
 export type DeliveryMode = 'real' | 'playful'
@@ -73,6 +73,7 @@ export interface Delivery {
 
 export interface CreateDeliveryInput {
   message: string
+  photos?: { data: string; caption: string }[]
   sender_name?: string
   recipient_name: string
   recipient_email?: string
@@ -168,6 +169,7 @@ export interface AdminUserDetails extends AdminUserSummary {
 export interface DeliveryMessage {
   public_id: string
   message: string
+  photos: { data: string; caption: string }[]
   delivered_at: string
   opened_at: string | null
 }

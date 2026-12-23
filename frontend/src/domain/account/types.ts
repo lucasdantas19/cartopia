@@ -1,4 +1,5 @@
 export interface AuthUser {
+  email_verified_at?: string | null
   id: number
   name: string
   email: string

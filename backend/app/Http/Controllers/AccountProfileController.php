@@ -16,6 +16,6 @@ class AccountProfileController extends Controller
         $user = $request->user();
         $user->update(['name' => $data['name']]);
 
-        return response()->json(['data' => $user->only(['id', 'name', 'email'])]);
+        return response()->json(['data' => $user->only(['id', 'name', 'email', 'email_verified_at'])]);
     }
 }

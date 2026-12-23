@@ -1,3 +1,5 @@
+import { AdminOverview, AdminMap } from '../components/admin/AdminOverview'
+import { AdminCouriers } from '../components/admin/AdminCouriers'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ApiError,
@@ -7,6 +9,13 @@ import {
 } from '../services/api'
 import type { AdminDeliverySummary, DeliveryStatus } from '../domain/delivery/types'
 import { AdminUsersPanel } from '../components/admin/AdminUsersPanel'
+
+const sections = {
+  deliveries: 'Entregas',
+  users: 'Usuários',
+  couriers: 'Entregadores',
+  map: 'Mapa',
+} as const
 
 const adminTokenKey = 'cartopia:admin-token'
 const statusLabels: Record<DeliveryStatus, string> = {
@@ -47,6 +56,7 @@ export function AdminPage({ onHome }: AdminPageProps) {
     current_page: 1,
     last_page: 1,
   })
+  const [countRevision, setCountRevision] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
@@ -54,7 +64,17 @@ export function AdminPage({ onHome }: AdminPageProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState<string | null>(null)
   const loadedToken = useRef<string | null>(null)
-  const [view, setView] = useState<'deliveries' | 'users'>('deliveries')
+  const [view, setView] = useState<keyof typeof sections>('deliveries')
+
+  const onUnauthorized = useCallback(() => {
+    window.sessionStorage.removeItem(adminTokenKey)
+    loadedToken.current = null
+    setToken('')
+    setLinks(null)
+    setDeliveries([])
+    setView('deliveries')
+    setError('Token administrativo inválido ou expirado.')
+  }, [])
 
   const load = useCallback(async (
     currentToken: string,
@@ -86,24 +106,20 @@ export function AdminPage({ onHome }: AdminPageProps) {
       setPageMeta(response.meta)
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
-        window.sessionStorage.removeItem(adminTokenKey)
-        loadedToken.current = null
-        setToken('')
-        setError('Token administrativo inválido ou expirado.')
+        onUnauthorized()
       } else {
         setError('Não foi possível carregar as entregas.')
       }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [onUnauthorized])
 
   useEffect(() => {
     if (!token || loadedToken.current === token) return
 
-    loadedToken.current = token
-
     const refresh = window.setTimeout(() => {
+      loadedToken.current = token
       void load(token, page, query, status, deliveryScope, dateFrom, dateTo)
     }, 0)
 
@@ -129,6 +145,8 @@ export function AdminPage({ onHome }: AdminPageProps) {
     loadedToken.current = null
     setToken('')
     setDeliveries([])
+    setView('deliveries')
+    setLinks(null)
     setPage(1)
     setPageMeta({ total: 0, per_page: 20, current_page: 1, last_page: 1 })
   }
@@ -187,6 +205,7 @@ export function AdminPage({ onHome }: AdminPageProps) {
       const nextPage = Math.min(page, nextLastPage)
 
       await deleteAdminDelivery(delivery.public_id, token)
+      setCountRevision((value) => value + 1)
       setFeedback('Entrega excluída.')
 
       if (nextPage !== page || (nextDeliveries.length === 0 && nextTotal > 0)) {
@@ -256,7 +275,7 @@ export function AdminPage({ onHome }: AdminPageProps) {
       <header className="admin-header">
         <div>
           <p className="eyebrow">Área administrativa</p>
-          <h1>Cartas solicitadas</h1>
+          <h1>Painel administrativo</h1>
         </div>
         <div className="admin-actions">
           <button type="button" className="button secondary" onClick={onHome}>
@@ -267,34 +286,27 @@ export function AdminPage({ onHome }: AdminPageProps) {
       </header>
 
       <nav className="admin-view-tabs" aria-label="Seções administrativas">
-        <button
-          type="button"
-          className={view === 'deliveries' ? 'active' : ''}
-          aria-current={view === 'deliveries' ? 'page' : undefined}
-          onClick={() => setView('deliveries')}
-        >
-          Entregas
-        </button>
-        <button
-          type="button"
-          className={view === 'users' ? 'active' : ''}
-          aria-current={view === 'users' ? 'page' : undefined}
-          onClick={() => setView('users')}
-        >
-          Usuários
-        </button>
+        {(Object.keys(sections) as (keyof typeof sections)[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={view === key ? 'active' : ''}
+            aria-current={view === key ? 'page' : undefined}
+            onClick={() => setView(key)}
+          >
+            {sections[key]}
+          </button>
+        ))}
       </nav>
 
-      {view === 'users' && (
-        <AdminUsersPanel
-          token={token}
-          onUnauthorized={() => {
-            window.sessionStorage.removeItem(adminTokenKey)
-            loadedToken.current = null
-            setToken('')
-            setError('Token administrativo inválido ou expirado.')
-          }}
-        />
+      {view === 'users' && <AdminUsersPanel token={token} onUnauthorized={onUnauthorized} />}
+      {view === 'couriers' && <AdminCouriers token={token} onUnauthorized={onUnauthorized} />}
+      {view === 'map' && <AdminMap token={token} onUnauthorized={onUnauthorized} />}
+      {view === 'deliveries' && (
+        <>
+          <AdminOverview revision={countRevision} token={token} onUnauthorized={onUnauthorized} />
+          <h2>Consultar entregas</h2>
+        </>
       )}
 
       {view === 'deliveries' && <form className="admin-toolbar" onSubmit={search}>

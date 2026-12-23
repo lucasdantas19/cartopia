@@ -18,3 +18,19 @@ export const couriers: CourierOption[] = [
 export function getCourier(code: string): CourierOption {
   return couriers.find((courier) => courier.code === code) ?? couriers[0]
 }
+
+export interface CourierRecord {
+  code: string
+  label: string
+  description: string
+  motto: string
+  art: string
+  active: boolean
+}
+
+export function catalogOptions(records: CourierRecord[]) {
+  return records.map((record) => {
+    const { cardAsset, iconAsset } = getCourier(record.art)
+    return { ...record, cardAsset, iconAsset }
+  })
+}

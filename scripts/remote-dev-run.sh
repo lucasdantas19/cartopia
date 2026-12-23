@@ -65,8 +65,14 @@ case "$app" in
       php -r 'echo "base64:".base64_encode(random_bytes(32));' > "$state/app-key"
     fi
     app_key=$(cat "$state/app-key")
+    admin_token=''
+    if [[ ${CARTOPIA_DEV_ADMIN:-0} == 1 ]]; then
+      admin_token=$(php -r 'echo bin2hex(random_bytes(32));')
+      printf '%s\n' "$admin_token" > "$sandbox/admin-token"
+      echo "Token administrativo local disponível durante esta sessão em $sandbox/admin-token"
+    fi
     backend_run() {
-      clean_run env APP_ENV=local APP_DEBUG=true APP_KEY="$app_key" "APP_URL=http://127.0.0.1:${api_port}" \
+      clean_run env CARTOPIA_ADMIN_TOKEN="$admin_token" APP_ENV=local APP_DEBUG=true APP_KEY="$app_key" "APP_URL=http://127.0.0.1:${api_port}" \
         DB_CONNECTION=pgsql DB_HOST="$state/socket" DB_PORT=55440 DB_DATABASE=cartopia_dev \
         DB_USERNAME=cartopia_dev_owner DB_PASSWORD= DB_URL= CACHE_STORE=array SESSION_DRIVER=array \
         QUEUE_CONNECTION=sync MAIL_MAILER=array BROADCAST_CONNECTION=null php artisan "$@"
@@ -74,6 +80,6 @@ case "$app" in
     cd "$root/backend"
     [[ -e .env ]] || : > .env
     backend_run migrate --force
-    backend_run serve --host=127.0.0.1 "--port=$api_port"
+    backend_run serve --no-reload --host=127.0.0.1 "--port=$api_port"
     ;;
 esac

@@ -48,7 +48,7 @@ export function parseDraft(value: string): DeliveryDraft | null {
       const text = draft[field as keyof DeliveryDraft]
       if (typeof text !== 'string' || text.length > limit) return null
     }
-    if (!['paper-swallow', 'postal-cat', 'little-dragon'].includes(draft.courier)
+    if (typeof draft.courier !== 'string' || draft.courier.length > 48 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.courier)
       || (draft.deliveryMode !== undefined && !['real', 'playful'].includes(draft.deliveryMode))
       || (draft.unlockType !== undefined && !['none', 'password', 'hangman'].includes(draft.unlockType))
       || (draft.unlockPassword !== undefined && (typeof draft.unlockPassword !== 'string' || draft.unlockPassword.length > 120))

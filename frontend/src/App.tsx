@@ -11,7 +11,7 @@ const AdminPage = lazy(async () => ({ default: (await import('./pages/AdminPage'
 const AuthPage = lazy(async () => ({ default: (await import('./pages/AuthPage')).AuthPage }))
 const AccountPage = lazy(async () => ({ default: (await import('./pages/AccountPage')).AccountPage }))
 const PublicHomePage = lazy(async () => ({ default: (await import('./pages/PublicHomePage')).PublicHomePage }))
-type Route = { page: 'home' } | { page: 'create' } | { page: 'tracking'; publicId: string } | { page: 'privacy' } | { page: 'admin' } | { page: 'auth' } | { page: 'account'; section: AccountSection }
+type Route = { page: 'missing' } | { page: 'home' } | { page: 'create' } | { page: 'tracking'; publicId: string } | { page: 'privacy' } | { page: 'admin' } | { page: 'auth' } | { page: 'account'; section: AccountSection }
 
 function routeFromLocation(): Route {
   const match = window.location.pathname.match(/^\/d\/([^/]+)$/)
@@ -33,7 +33,7 @@ function routeFromLocation(): Route {
       return { page: 'home' }
     }
   }
-  return { page: 'create' }
+  return { page: 'missing' }
 }
 
 function navigate(path: string) {
@@ -92,6 +92,14 @@ function App() {
         >
           Homologação
         </span>
+      )}
+      {route.page === 'missing' && (
+        <main className="quick-letter">
+          <p className="eyebrow">404 · Cartopia</p>
+          <h1>Esta página saiu da rota</h1>
+          <p>Se recebeu uma carta, confira se o link está completo.</p>
+          <button className="button primary" onClick={onHome}>Voltar ao início</button>
+        </main>
       )}
       {route.page === 'tracking' && (
         <TrackingPage

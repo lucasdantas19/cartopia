@@ -1,3 +1,4 @@
+import { QuickLetterForm } from '../components/delivery/QuickLetterForm'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, createDelivery, fetchRecipientDeliveryOptions, fetchSavedItems, getAuthToken, saveLocation, saveRecipient } from '../services/api'
@@ -133,6 +134,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   const [form, setForm] = useState<CreateDeliveryInput>(() => readDeliveryDraft()?.form ?? initialForm)
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+  const [quick, setQuick] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [adventureEnabled, setAdventureEnabled] = useState(() => readDeliveryDraft()?.adventureEnabled ?? false)
   const [creationMode, setCreationMode] = useState<CreationMode>(() => readDeliveryDraft()?.creationMode ?? 'guided')
@@ -317,6 +319,27 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
     })
   }
 
+  function showCreated(response: Awaited<ReturnType<typeof createDelivery>>) {
+    const recipientToken = response.recipient_access_token ?? response.access_token
+    setCreated({ publicId: response.data.public_id, recipientUrl: createShareUrl(window.location.origin, response.data.public_id, recipientToken), senderUrl: createShareUrl(window.location.origin, response.data.public_id, response.sender_access_token, 'sender'), recipientToken, senderToken: response.sender_access_token })
+    window.scrollTo({ top: 0 })
+  }
+
+  async function sendQuick(input: CreateDeliveryInput) {
+    if (submissionLock.current) return
+    submissionLock.current = true
+    setSubmitting(true)
+    setError('')
+    try {
+      showCreated(await createDelivery(input))
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Verifique a conexão e tente novamente.')
+    } finally {
+      submissionLock.current = false
+      setSubmitting(false)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submissionLock.current) return
@@ -390,8 +413,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
         }
         await Promise.allSettled(saveRequests)
       }
-      const recipientToken = response.recipient_access_token ?? response.access_token
-      setCreated({ publicId: response.data.public_id, recipientUrl: createShareUrl(window.location.origin, response.data.public_id, recipientToken), senderUrl: createShareUrl(window.location.origin, response.data.public_id, response.sender_access_token, 'sender'), recipientToken, senderToken: response.sender_access_token })
+      showCreated(response)
     } catch (caught) {
       if (caught instanceof ApiError) {
         setError(caught.status === 429 ? 'Muitas tentativas. Aguarde um pouco e tente criar a entrega novamente.' : caught.message)
@@ -425,6 +447,26 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
     )
   }
 
+  if (quick) {
+    return (
+      <Shell eyebrow="Carta rápida" onHome={onHome} onPrivacy={onPrivacy} onAccount={onAccount}>
+        <QuickLetterForm
+          form={form}
+          update={updateField}
+          photos={form.photos ?? []}
+          onPhotosChange={(photos) => setForm((current) => ({ ...current, photos }))}
+          busy={submitting}
+          send={sendQuick}
+          error={error}
+          customize={() => {
+            setQuick(false)
+            setError('')
+          }}
+        />
+      </Shell>
+    )
+  }
+
   return (
     <Shell eyebrow="Nova carta" onHome={onHome} onPrivacy={onPrivacy} onAccount={onAccount}>
       <section className={`intro create-intro ${creationMode === 'guided' ? 'guided-intro' : ''}`}>
@@ -441,6 +483,15 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           )}
         </div>
       </section>
+      {!adventureEnabled && form.unlock_type === 'none' && !form.recipient_email && guidedStep === 0 && (
+        <button className="button secondary" type="button" onClick={() => {
+          setError('')
+          setQuick(true)
+          window.scrollTo({ top: 0 })
+        }}>
+          Carta rápida · em uma tela
+        </button>
+      )}
       <div className="creation-view-switch">
         <span>{creationMode === 'guided' ? 'Criação por etapas' : 'Formulário completo'}</span>
         <button
@@ -475,6 +526,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
           submitting={submitting}
           onSubmit={submit}
           onFieldChange={updateField}
+          onPhotosChange={(photos) => setForm((current) => ({ ...current, photos }))}
           onEndpointChange={updateEndpoint}
           onAdventureChange={toggleAdventure}
           onDeliveryModeChange={updateDeliveryMode}

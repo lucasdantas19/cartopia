@@ -1,3 +1,4 @@
+import { LetterDemo } from '../components/delivery/LetterDemo'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { parseDeliveryLink } from '../services/accessToken'
@@ -41,12 +42,12 @@ export function PublicHomePage({ onCreate, onTrack, onAccount }: PublicHomePageP
             <p className="eyebrow">Cartas que atravessam mundos</p>
             <h1 id="public-title">Seu carinho merece <em>uma jornada.</em></h1>
             <p className="lead">
-              Escreva uma mensagem, escolha quem vai levá-la e acompanhe cada etapa
-              até a surpresa chegar. Sem conta, sem complicação.
+              Escreva uma carta digital e escolha quando ela poderá ser aberta.
+              Compartilhe o link para a pessoa acompanhar a viagem até a surpresa chegar.
             </p>
             <div className="public-hero-actions">
               <button className="button primary" type="button" onClick={onCreate}>Criar minha carta <span aria-hidden="true">→</span></button>
-              <a href="#como-funciona">Descubra como funciona</a>
+              <LetterDemo onCreate={onCreate} />
             </div>
             <p className="public-guest-note"><span aria-hidden="true">✦</span> Grátis para começar. A pessoa que recebe não precisa se cadastrar.</p>
           </div>
@@ -87,6 +88,21 @@ export function PublicHomePage({ onCreate, onTrack, onAccount }: PublicHomePageP
             </div>
             {linkError && <p className="field-error" id="public-link-error" role="alert">{linkError}</p>}
           </form>
+        </section>
+        <section className="beta-faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">Antes de enviar</h2>
+          <details>
+            <summary>Preciso criar uma conta?</summary>
+            <p>Não. Guarde seu link de acompanhamento e envie o link do destinatário em uma conversa privada.</p>
+          </details>
+          <details>
+            <summary>O Cartopia envia a carta por e-mail?</summary>
+            <p>Você compartilha o link. Informar o e-mail também permite que o destinatário veja a carta na conta após confirmar o endereço.</p>
+          </details>
+          <details>
+            <summary>Quem pode ler a mensagem?</summary>
+            <p>Quem tiver o link do destinatário poderá abrir a carta após a chegada. Na criação personalizada, você também pode exigir uma senha.</p>
+          </details>
         </section>
       </main>
 

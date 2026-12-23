@@ -69,3 +69,13 @@ O Node padrão do ambiente era 22.12.0, abaixo do mínimo. A validação usou a 
 O npm alertou sobre dependências descontinuadas no mobile. Na auditoria dessa instalação, o npm reportou 23 vulnerabilidades no mobile, incluindo uma crítica. O Composer reportou 87 avisos em 15 pacotes, incluindo 13 de severidade alta. A auditoria npm considerou dependências de produção; a do Composer incluiu dependências de desenvolvimento. As versões não foram atualizadas automaticamente. Recomenda-se revisar os relatórios antes de publicar.
 
 A compilação nativa em binários instaláveis não foi executada. Docker estava sem permissão para acessar o daemon e não é necessário para os scripts.
+
+## Testar o painel administrativo local
+
+Para habilitar o painel apenas durante uma sessão de desenvolvimento, inicie o backend com `CARTOPIA_DEV_ADMIN=1 scripts/remote-dev-run.sh backend`. Inicie o frontend normalmente e abra `/admin`. No ambiente em nuvem com `/workspace/activate`, carregue esse arquivo com `source /workspace/activate` em cada terminal e use `CARTOPIA_DEV_ADMIN=1 cartopia_run scripts/remote-dev-run.sh backend` e `cartopia_run scripts/remote-dev-run.sh frontend`.
+
+O terminal do backend informa o caminho de um arquivo privado temporário. Use o conteúdo desse arquivo no login do painel, sem compartilhá-lo em mensagens ou no Git. O script gera um token aleatório a cada inicialização e ignora credenciais administrativas externas. O modo padrão mantém o acesso administrativo desativado.
+
+- **Entregas** conta as viagens iniciadas até agora. Selecione um remetente após pesquisar por nome ou e-mail. As duas datas incluem o dia inteiro em UTC. Os filtros de criação da lista abaixo são independentes.
+- **Entregadores** permite escolher uma ilustração existente e cadastrar nome, descrição e lema. O código é permanente. Remover desativa o entregador para novos envios e preserva as cartas anteriores. É possível reativá-lo.
+- **Mapa** mostra até cinco viagens com coordenadas distintas, priorizando as próximas chegadas. A posição é uma estimativa em linha reta. A lista é atualizada a cada 30 segundos e permanece disponível se o fundo do mapa externo falhar.

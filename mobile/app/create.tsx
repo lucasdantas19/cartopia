@@ -1,3 +1,4 @@
+import { useCouriers } from '../src/useCouriers'
 import { colors, displayFont, fontFamilies, radii, spacing } from '../src/theme'
 import { useEffect, useRef, useState } from 'react'
 import { deliveryDraftStore } from '../src/deliveryDraft'
@@ -44,24 +45,6 @@ import {
 
 const initialMapCenter = { latitude: -8.047, longitude: -34.912 }
 
-const couriers = [
-  {
-    code: 'paper-swallow',
-    label: 'Andorinha de Papel',
-    image: require('../assets/couriers/paper-swallow-icon.png'),
-  },
-  {
-    code: 'postal-cat',
-    label: 'Gatinho Carteiro',
-    image: require('../assets/couriers/postal-cat-icon.png'),
-  },
-  {
-    code: 'little-dragon',
-    label: 'Dragão Mensageiro',
-    image: require('../assets/couriers/little-dragon-icon.png'),
-  },
-]
-
 export default function CreateScreen() {
   const router = useRouter()
   const { session, sessionExpired } = useSession()
@@ -93,6 +76,7 @@ export default function CreateScreen() {
   const [editingDestination, setEditingDestination] = useState(false)
   const [mapPickerOpen, setMapPickerOpen] = useState<'origin' | 'destination' | 'stop' | null>(null)
   const [mapPickerStopIndex, setMapPickerStopIndex] = useState<number | null>(null)
+  const { active: couriers, loaded } = useCouriers()
   const [courier, setCourier] = useState(couriers[0].code)
   const [duration, setDuration] = useState('30')
   const [adventureEnabled, setAdventureEnabled] = useState(false)
@@ -167,6 +151,10 @@ export default function CreateScreen() {
       useNativeDriver: false,
     }).start()
   }, [originConfirmationAnimation, showOriginConfirmation])
+
+  useEffect(() => {
+    if (loaded && !couriers.some((item) => item.code === courier)) setCourier(couriers[0].code)
+  }, [loaded, couriers, courier])
 
   const selectedCourier = couriers.find((item) => item.code === courier) ?? couriers[0]
   const wizardProgress = createWizardProgress(stage as 0 | 1 | 2 | 3 | 4 | 5)
@@ -1657,7 +1645,7 @@ const styles = StyleSheet.create({
   messageInput: { minHeight: 130 },
   characterCount: { color: '#8a8193', fontSize: 14, marginTop: 8, textAlign: 'right' },
   signatureField: { borderTopColor: colors.line, borderTopWidth: 1, marginTop: 12 },
-  courierOptions: { flexDirection: 'row', gap: 8 },
+  courierOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   clearDraftButton: { alignSelf: 'flex-start', marginBottom: 12, paddingVertical: 6 },
   clearDraftText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
   destinationOptions: { marginTop: 12 },
@@ -1676,7 +1664,7 @@ const styles = StyleSheet.create({
   confirmPlayfulOrigin: { alignSelf: 'flex-start', marginTop: 8, minHeight: 40, justifyContent: 'center' },
   originConfirmationSlot: { overflow: 'hidden' },
   confirmPlayfulOriginText: { color: colors.primary, fontSize: 14, fontWeight: '800' },
-  courierOption: { alignItems: 'center', borderColor: colors.line, borderRadius: 16, borderWidth: 1, flex: 1, minWidth: 0, paddingHorizontal: 4, paddingVertical: 10 },
+  courierOption: { alignItems: 'center', borderColor: colors.line, borderRadius: 16, borderWidth: 1, flexGrow: 1, flexBasis: '29%', minWidth: 0, paddingHorizontal: 4, paddingVertical: 10 },
   selectedCourierOption: { backgroundColor: colors.sand, borderColor: colors.primary },
   courierImageRing: { alignItems: 'center', borderColor: 'transparent', borderRadius: 32, borderWidth: 3, height: 64, justifyContent: 'center', position: 'relative', width: 64 },
   selectedCourierImageRing: { borderColor: colors.primary },

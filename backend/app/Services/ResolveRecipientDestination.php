@@ -15,7 +15,7 @@ class ResolveRecipientDestination
         $mode = $attributes['delivery_mode'] ?? 'real';
         $source = $attributes['destination_source'] ?? 'specific';
         $email = strtolower(trim((string) ($attributes['recipient_email'] ?? '')));
-        $recipient = $email !== '' ? User::whereRaw('LOWER(email) = ?', [$email])->first() : null;
+        $recipient = $email !== '' ? User::whereNotNull('email_verified_at')->whereRaw('LOWER(email) = ?', [$email])->first() : null;
 
         if ($source === 'specific') {
             return [

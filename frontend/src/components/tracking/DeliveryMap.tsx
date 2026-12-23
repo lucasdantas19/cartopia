@@ -1,9 +1,10 @@
+import type { CourierOption } from '../../domain/delivery/couriers'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AttributionControl, LngLatBounds, Map, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { GeoJSONSource } from 'maplibre-gl'
 import { createCourierAnimation } from './map/courierAnimation'
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { getMapPadding, hasMapDimensions, shouldFitRoute } from './map/mapViewport'
 import type { DeliveryLocation } from '../../domain/delivery/locations'
 import type { DeliveryRouteLeg } from '../../domain/delivery/types'
@@ -36,10 +37,9 @@ function createMarkerElement(kind: 'origin' | 'destination', label: string): HTM
   return element
 }
 
-function createCourierElement(courier: string): HTMLDivElement {
+function createCourierElement(courierOption: CourierOption): HTMLDivElement {
   const element = document.createElement('div')
   element.className = 'delivery-map-marker courier'
-  const courierOption = getCourier(courier)
   element.setAttribute('aria-label', `Entregador ${courierOption.label}`)
   element.setAttribute('role', 'img')
 
@@ -58,11 +58,12 @@ function createCourierElement(courier: string): HTMLDivElement {
 }
 
 export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], hiddenStepsCount = 0, destinationRevealed = true, nextStepArrivesAt, courier, startsAt, arrivesAt }: DeliveryMapProps) {
+  const { lookup: getCourier } = useCouriers()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
   const markersRef = useRef<Marker[]>([])
   const courierMarkerRef = useRef<Marker | null>(null)
-  const courierRef = useRef(courier)
+  const courierRef = useRef(getCourier(courier))
   const animationRef = useRef<ReturnType<typeof createCourierAnimation> | null>(null)
   const hasFittedRouteRef = useRef(false)
   const routeRef = useRef({ origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed, startsAt, arrivesAt })
@@ -73,7 +74,7 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
   }, [origin, destination, stops, routeLegs, hiddenStepsCount, destinationRevealed, startsAt, arrivesAt])
 
   useEffect(() => {
-    courierRef.current = courier
+    courierRef.current = getCourier(courier)
     const marker = courierMarkerRef.current
     if (!marker) return
 
@@ -82,7 +83,7 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
     const image = element.querySelector('img')
     element.setAttribute('aria-label', `Entregador ${option.label}`)
     if (image) image.setAttribute('src', option.iconAsset)
-  }, [courier])
+  }, [courier, getCourier])
 
   const fitRoute = useCallback((map: Map) => {
     const container = containerRef.current

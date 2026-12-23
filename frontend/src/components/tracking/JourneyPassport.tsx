@@ -1,4 +1,4 @@
-import { getCourier } from '../../domain/delivery/couriers'
+import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import type { DeliveryStep, DeliveryStatus } from '../../domain/delivery/types'
 import { instant, formatLocalDate } from '../../utils/dateTime'
 import { buildJourneyNarrative } from '../../utils/journeyNarrative'
@@ -26,6 +26,7 @@ const stamps: Array<{ status: DeliveryStatus; label: string }> = [
 ]
 
 export function JourneyPassport({ publicId, originLabel, destinationLabel, courier, startsAt, arrivesAt, status, steps, finalDurationMinutes, hiddenStepsCount, destinationRevealed = true, nextStepArrivesAt, now }: JourneyPassportProps) {
+  const { lookup: getCourier } = useCouriers()
   const courierOption = getCourier(courier)
   const activeStamp = stamps.findIndex((stamp) => stamp.status === status)
   const nextStep = steps.find((step) => now < instant(step.arrives_at))

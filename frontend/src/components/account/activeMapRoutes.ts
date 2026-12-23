@@ -29,3 +29,7 @@ export function activeMapPosition(delivery: ActiveMapDelivery, now: number) {
     route.origin[1] + (route.destination[1] - route.origin[1]) * progress,
   ] as [number, number]
 }
+
+export function visibleAdminRoutes(deliveries: ActiveMapDelivery[]) {
+  return deliveries.filter(activeMapRoute).slice(0, activeMapColors.length)
+}

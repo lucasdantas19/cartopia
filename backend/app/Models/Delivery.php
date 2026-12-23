@@ -12,6 +12,7 @@ class Delivery extends Model
         'public_id',
         'user_id',
         'message',
+        'photos',
         'sender_name',
         'recipient_name',
         'recipient_email',
@@ -56,6 +57,7 @@ class Delivery extends Model
             'unlock_state' => 'array',
             'route_legs' => 'array',
             'route_steps' => 'array',
+            'photos' => 'array',
             'route_visibility' => 'string',
             'origin_location' => 'array',
             'destination_location' => 'array',
@@ -82,6 +84,18 @@ class Delivery extends Model
         }
 
         return 'IN_TRANSIT';
+    }
+
+    public function scopeReceivedBy($query, User $user)
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function ($recipient) use ($user) {
+            $recipient->where('recipient_user_id', $user->id)
+                ->orWhereRaw('LOWER(recipient_email) = ?', [strtolower($user->email)]);
+        });
     }
 
     public function trackedByUsers()

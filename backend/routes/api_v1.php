@@ -9,6 +9,7 @@ use App\Http\Controllers\AccountTrackingController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\EmailVerificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', function () {
@@ -19,6 +20,8 @@ Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 
 Route::middleware('user.auth')->group(function (): void {
+    Route::post('/auth/email/send', [EmailVerificationController::class, 'send'])->middleware('throttle:5,60');
+    Route::post('/auth/email/confirm', [EmailVerificationController::class, 'confirm'])->middleware('throttle:10,10');
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/account/profile', [AccountProfileController::class, 'update']);
@@ -67,3 +70,5 @@ Route::post('/deliveries/{publicId}/challenge', [DeliveryController::class, 'att
     ->middleware('throttle:delivery-challenge');
 Route::post('/deliveries/{publicId}/challenge/reset', [DeliveryController::class, 'resetChallenge'])
     ->middleware('throttle:delivery-challenge');
+
+require __DIR__.'/admin.php';

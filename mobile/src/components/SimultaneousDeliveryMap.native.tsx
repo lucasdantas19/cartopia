@@ -1,3 +1,4 @@
+import { useCouriers } from '../useCouriers'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import MapView, { Marker, Polyline } from 'react-native-maps'
@@ -5,12 +6,6 @@ import type { ActiveMapDelivery } from '../domain'
 import { deliveryMapRoute, estimatedMapProgress, pointAlongRoute } from '../trackingMap'
 
 export const deliveryColors = ['#7c3aed', '#d34841', '#087e74', '#ba6800', '#2163b5']
-
-const courierImages = {
-  'paper-swallow': require('../../assets/couriers/paper-swallow-icon.png'),
-  'postal-cat': require('../../assets/couriers/postal-cat-icon.png'),
-  'little-dragon': require('../../assets/couriers/little-dragon-icon.png'),
-}
 
 type Props = {
   deliveries: ActiveMapDelivery[]
@@ -20,6 +15,7 @@ type Props = {
 }
 
 export function SimultaneousDeliveryMap({ deliveries, fetchedAt, selectedId, onSelect }: Props) {
+  const { all: couriers } = useCouriers()
   const map = useRef<MapView>(null)
   const [now, setNow] = useState(Date.now())
   const routes = deliveries.flatMap((delivery, index) => {
@@ -66,7 +62,7 @@ export function SimultaneousDeliveryMap({ deliveries, fetchedAt, selectedId, onS
         }}
       >
         {visibleRoutes.map(({ delivery, route, color }) => {
-          const courierImage = courierImages[delivery.courier as keyof typeof courierImages]
+          const courierImage = couriers.find((item) => item.code === delivery.courier)?.image
           const position = pointAlongRoute(
             route.origin,
             route.destination,

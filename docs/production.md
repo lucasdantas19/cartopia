@@ -205,3 +205,11 @@ Não execute `migrate:fresh` em produção.
 Ainda dependem da implantação: endereços reais, CIDR do proxy, domínio,
 certificados, política de backup, limites de recursos da VPS e estratégia de
 monitoramento.
+
+## Validação do beta web
+
+- Configure um transporte real de e-mail, remetente autorizado e cache persistente compartilhado para o código de confirmação. Os transportes `array` e `log` e o cache `array` deixam o envio indisponível fora dos testes. Evite transportes de contingência que escrevam o código em logs.
+- Uma conta antiga ou nova sem confirmação deve continuar aceitando links privados, mas só deve receber acesso pela caixa de entrada após a confirmação. Verifique expiração após dez minutos, reenvio e isolamento entre contas de teste. No aplicativo, a confirmação é feita pela interface web.
+- Configure `VITE_WEB_URL` com a origem HTTPS do frontend se ela for diferente da origem de `VITE_API_URL`. Confirme que a imagem pública do cartão de compartilhamento pode ser carregada sem credenciais. O compartilhamento deve usar somente o link do destinatário.
+- Teste uma carta rápida com duração de um minuto em dois navegadores, confirme que ela abre apenas após a chegada e confira as contagens no painel. A taxa de abertura divide o número de cartas abertas pelas já entregues no grupo filtrado por data de envio. Cartas excluídas deixam de compor os indicadores.
+- A demonstração usa conteúdo fictício e não deve criar registros. Valide separadamente no celular a seleção do WhatsApp no menu de compartilhamento e a recepção do link completo com o fragmento.

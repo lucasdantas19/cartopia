@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ActiveMapDelivery } from '../src/domain/account/types.ts'
-import { activeMapPosition, activeMapRoute } from '../src/components/account/activeMapRoutes.ts'
+import { activeMapPosition, activeMapRoute, visibleAdminRoutes } from '../src/components/account/activeMapRoutes.ts'
 
 const delivery: ActiveMapDelivery = {
   public_id: 'example',
@@ -30,4 +30,10 @@ test('skips deliveries without usable map coordinates', () => {
     ...delivery,
     destination_location: { label: 'Inválido', latitude: 200, longitude: 0 },
   }), null)
+})
+
+test('limits the admin map to the first five usable routes even for oversized responses', () => {
+  const items = Array.from({ length: 8 }, (_, i) => ({ ...delivery, public_id: String(i) }))
+  const routes = visibleAdminRoutes([{ ...delivery, origin_location: null }, ...items])
+  assert.deepEqual(routes, items.slice(0, 5))
 })

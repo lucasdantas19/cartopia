@@ -12,6 +12,7 @@ class DeliveryMessageResource extends JsonResource
         return [
             'public_id' => $this->public_id,
             'message' => $this->message,
+            'photos' => $this->photos ?? [],
             'delivered_at' => $this->arrives_at?->toISOString(),
             'opened_at' => $this->opened_at?->toISOString(),
         ];
