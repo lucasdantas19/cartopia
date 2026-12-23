@@ -70,7 +70,17 @@ function App() {
   const onPrivacy = () => navigate('/privacidade')
   const onAccount = () => navigate(getAuthToken() ? '/conta' : '/entrar')
   return (
-    <Suspense fallback={<div className="app-loading" role="status">Carregando…</div>}>
+    <Suspense fallback={(
+      <main className="app-loading" role="status" aria-live="polite" aria-label="A preparar o Cartopia">
+        <img className="app-loading-logo" src="/brand/logo-horizontal.svg" alt="Cartopia" />
+        <div className="app-loading-scene" aria-hidden="true">
+          <span className="app-loading-route" />
+          <span className="app-loading-envelope">✉</span>
+          <span className="app-loading-sparkle">✦</span>
+        </div>
+        <p>Preparando sua próxima aventura</p>
+      </main>
+    )}>
       {window.location.hostname === 'staging-cartopia.ourhistory.com.br' && (
         <span
           style={{
