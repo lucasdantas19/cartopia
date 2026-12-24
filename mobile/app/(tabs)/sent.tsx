@@ -20,7 +20,11 @@ function SentCard({ delivery, onPress }: { delivery: AccountDelivery; onPress: (
   const arrival = arrivalLabel(delivery.arrives_at)
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Correspondência para ${delivery.recipient_name}, ${deliveryStatusLabel(delivery.status)}. Ver detalhes` } onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Correspondência para ${delivery.recipient_name}, ${deliveryStatusLabel(delivery.status)}. Ver detalhes`}
+      onPress={onPress}
+    >
       <Card style={[styles.card, delivered && !delivery.delivery_confirmation_viewed_at && styles.newCard]}>
         <View style={styles.cardTop}>
           <View style={[styles.iconTile, delivered ? styles.successTile : styles.travelTile]}>
@@ -30,7 +34,13 @@ function SentCard({ delivery, onPress }: { delivery: AccountDelivery; onPress: (
           </View>
           <View style={styles.cardCopy}>
             <Text numberOfLines={1} style={styles.recipient}>Para {delivery.recipient_name}</Text>
-            <Text numberOfLines={1} style={styles.cardSubtitle}>{delivered ? `Entregue em ${arrival ?? 'data indisponível'}` : arrival ? `Chegada prevista ${arrival}` : 'Jornada iniciada'}</Text>
+            <Text numberOfLines={1} style={styles.cardSubtitle}>
+              {delivered
+                ? `Entregue em ${arrival ?? 'data indisponível'}`
+                : arrival
+                  ? `Chegada prevista ${arrival}`
+                  : 'Jornada iniciada'}
+            </Text>
           </View>
           <StatusBadge label={delivered ? 'Entregue' : deliveryStatusLabel(delivery.status)} tone={deliveryStatusTone(delivery.status)} />
         </View>
@@ -47,7 +57,12 @@ function SentCard({ delivery, onPress }: { delivery: AccountDelivery; onPress: (
               <Text style={styles.progressLabel}>Progresso estimado</Text>
               <Text style={styles.progressPercent}>{progress}%</Text>
             </View>
-            <View accessibilityRole="progressbar" accessibilityLabel="Progresso estimado da jornada" accessibilityValue={{ min: 0, max: 100, now: progress }} style={styles.progressTrack}>
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel="Progresso estimado da jornada"
+              accessibilityValue={{ min: 0, max: 100, now: progress }}
+              style={styles.progressTrack}
+            >
               <View style={[styles.progressValue, { width: `${progress}%` }]} />
             </View>
             <Text style={styles.detailsLink}>Acompanhar jornada ›</Text>
@@ -186,14 +201,33 @@ export default function SentTab() {
         <Text style={styles.title}>Envios</Text>
         <Text style={styles.intro}>Acompanhe suas cartas enviadas</Text>
         <View style={styles.searchRow}>
-          <TextInput accessibilityLabel="Buscar correspondências enviadas" onChangeText={setSearch} placeholder="Buscar pelo destinatário..." placeholderTextColor={colors.muted} style={styles.searchInput} value={search} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Filtrar por período" accessibilityState={{ selected: recentPeriod }} onPress={() => setDateOpen(true)} style={[styles.calendarButton, recentPeriod && styles.calendarButtonActive]}>
+          <TextInput
+            accessibilityLabel="Buscar correspondências enviadas"
+            onChangeText={setSearch}
+            placeholder="Buscar pelo destinatário..."
+            placeholderTextColor={colors.muted}
+            style={styles.searchInput}
+            value={search}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filtrar por período"
+            accessibilityState={{ selected: recentPeriod }}
+            onPress={() => setDateOpen(true)}
+            style={[styles.calendarButton, recentPeriod && styles.calendarButtonActive]}
+          >
             <Text style={styles.calendarGlyph}>▦</Text>
           </Pressable>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
           {([{ id: 'all', label: 'Todas' }, { id: 'journey', label: 'Em jornada' }, { id: 'delivered', label: 'Entregues' }] as const).map((option) => (
-            <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: filter === option.id }} onPress={() => setFilter(option.id)} style={[styles.filterChip, filter === option.id && styles.filterChipActive]}>
+            <Pressable
+              key={option.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === option.id }}
+              onPress={() => setFilter(option.id)}
+              style={[styles.filterChip, filter === option.id && styles.filterChipActive]}
+            >
               <Text style={[styles.filterText, filter === option.id && styles.filterTextActive]}>{option.label}</Text>
             </Pressable>
           ))}
@@ -237,8 +271,26 @@ export default function SentTab() {
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Período dos envios</Text>
             <Text style={styles.intro}>Escolha quais correspondências deseja ver.</Text>
-            <Pressable style={styles.periodOption} onPress={() => { setRecentPeriod(false); setDateOpen(false) }}><Text style={styles.periodText}>Qualquer período</Text><Text>{!recentPeriod ? '●' : '○'}</Text></Pressable>
-            <Pressable style={styles.periodOption} onPress={() => { setRecentPeriod(true); setDateOpen(false) }}><Text style={styles.periodText}>Últimos 30 dias</Text><Text>{recentPeriod ? '●' : '○'}</Text></Pressable>
+            <Pressable
+              style={styles.periodOption}
+              onPress={() => {
+                setRecentPeriod(false)
+                setDateOpen(false)
+              }}
+            >
+              <Text style={styles.periodText}>Qualquer período</Text>
+              <Text>{!recentPeriod ? '●' : '○'}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.periodOption}
+              onPress={() => {
+                setRecentPeriod(true)
+                setDateOpen(false)
+              }}
+            >
+              <Text style={styles.periodText}>Últimos 30 dias</Text>
+              <Text>{recentPeriod ? '●' : '○'}</Text>
+            </Pressable>
             <Pressable style={styles.clearAction} onPress={() => { setRecentPeriod(false); setDateOpen(false) }}><Text style={styles.actionText}>Limpar período</Text></Pressable>
           </View>
         </Pressable>
@@ -248,16 +300,67 @@ export default function SentTab() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.background },
-  listContent: { flexGrow: 1, padding: 18, paddingBottom: 32 },
-  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, marginTop: 12 },
-  intro: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginTop: 3 },
-  searchRow: { flexDirection: 'row', gap: 8, marginTop: 18 },
-  searchInput: { flex: 1, minHeight: 46, borderColor: colors.line, borderRadius: 13, borderWidth: 1, backgroundColor: colors.surface, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 14, paddingHorizontal: 14 },
-  calendarButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 13, borderWidth: 1, justifyContent: 'center', width: 46 },
-  calendarButtonActive: { backgroundColor: colors.brandVioletTint, borderColor: colors.primary },
-  calendarGlyph: { color: colors.primary, fontSize: 22 },
-  filters: { alignItems: 'center', gap: 8, paddingVertical: 14 },
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  listContent: {
+    flexGrow: 1,
+    padding: 18,
+    paddingBottom: 32,
+  },
+  title: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 28,
+    marginTop: 12,
+  },
+  intro: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 3,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 18,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 46,
+    borderColor: colors.line,
+    borderRadius: 13,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+    color: colors.ink,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    paddingHorizontal: 14,
+  },
+  calendarButton: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: 13,
+    borderWidth: 1,
+    justifyContent: 'center',
+    width: 46,
+  },
+  calendarButtonActive: {
+    backgroundColor: colors.brandVioletTint,
+    borderColor: colors.primary,
+  },
+  calendarGlyph: {
+    color: colors.primary,
+    fontSize: 22,
+  },
+  filters: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 14,
+  },
   filterChip: {
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -269,45 +372,232 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
-  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  filterText: { color: colors.muted, fontFamily: fontFamilies.semiBold, fontSize: 13 },
-  filterTextActive: { color: colors.surface },
-  card: { borderRadius: 17, marginBottom: 12, padding: 14 },
-  newCard: { backgroundColor: colors.unread, borderColor: colors.unreadBorder },
-  cardTop: { alignItems: 'center', flexDirection: 'row', gap: 10 },
-  iconTile: { alignItems: 'center', borderRadius: 13, height: 42, justifyContent: 'center', width: 42 },
-  travelTile: { backgroundColor: '#E1F8FC' },
-  successTile: { backgroundColor: '#DDF8EC' },
-  cardCopy: { flex: 1, minWidth: 0 },
-  recipient: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 15 },
-  cardSubtitle: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 12, marginTop: 3 },
-  progressHeading: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
-  progressLabel: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 12 },
-  progressPercent: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 13 },
-  progressTrack: { backgroundColor: colors.brandVioletTint, borderRadius: 99, height: 6, marginTop: 7, overflow: 'hidden' },
-  progressValue: { backgroundColor: colors.primary, borderRadius: 99, height: 6 },
-  confirmationRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  confirmation: { color: colors.notification, fontFamily: fontFamilies.bold, fontSize: 12 },
-  confirmationSeen: { color: colors.muted, fontFamily: fontFamilies.semiBold },
-  detailsLink: { alignSelf: 'flex-end', color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 12, marginTop: 10 },
-  openedLabel: { color: colors.cyan, fontFamily: fontFamilies.semiBold, fontSize: 12, marginTop: 8 },
-  loader: { marginVertical: 28 },
-  messagePanel: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 15, borderWidth: 1, marginTop: 14, padding: 16 },
-  errorText: { color: colors.notification, fontFamily: fontFamilies.semiBold, fontSize: 14, lineHeight: 20 },
-  actionText: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 14, marginTop: 10 },
-  emptyPanel: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 18, borderWidth: 1, marginTop: 12, padding: 22 },
-  emptyIcon: { alignItems: 'center', backgroundColor: colors.brandVioletTint, borderRadius: 28, height: 88, justifyContent: 'center', width: 88 },
-  emptyPlane: { color: colors.primary, fontSize: 36 },
-  emptyTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 18, marginTop: 12, textAlign: 'center' },
-  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: 12, marginTop: 18, minHeight: 48, justifyContent: 'center', paddingHorizontal: 18 },
-  primaryText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
-  pagination: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14 },
-  pageLabel: { color: colors.muted, fontSize: 13 },
-  modalBackdrop: { backgroundColor: 'rgba(37,22,56,.36)', flex: 1, justifyContent: 'flex-end' },
-  dateSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 34 },
-  sheetHandle: { alignSelf: 'center', backgroundColor: colors.line, borderRadius: 4, height: 4, marginBottom: 16, width: 36 },
-  sheetTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 20 },
-  periodOption: { alignItems: 'center', borderBottomColor: colors.line, borderBottomWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 50 },
-  periodText: { color: colors.ink, fontFamily: fontFamilies.semiBold, fontSize: 15 },
-  clearAction: { alignItems: 'center', minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  filterChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  filterText: {
+    color: colors.muted,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 13,
+  },
+  filterTextActive: {
+    color: colors.surface,
+  },
+  card: {
+    borderRadius: 17,
+    marginBottom: 12,
+    padding: 14,
+  },
+  newCard: {
+    backgroundColor: colors.unread,
+    borderColor: colors.unreadBorder,
+  },
+  cardTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  iconTile: {
+    alignItems: 'center',
+    borderRadius: 13,
+    height: 42,
+    justifyContent: 'center',
+    width: 42,
+  },
+  travelTile: {
+    backgroundColor: '#E1F8FC',
+  },
+  successTile: {
+    backgroundColor: '#DDF8EC',
+  },
+  cardCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  recipient: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 15,
+  },
+  cardSubtitle: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  progressHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 14,
+  },
+  progressLabel: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+  },
+  progressPercent: {
+    color: colors.primary,
+    fontFamily: fontFamilies.bold,
+    fontSize: 13,
+  },
+  progressTrack: {
+    backgroundColor: colors.brandVioletTint,
+    borderRadius: 99,
+    height: 6,
+    marginTop: 7,
+    overflow: 'hidden',
+  },
+  progressValue: {
+    backgroundColor: colors.primary,
+    borderRadius: 99,
+    height: 6,
+  },
+  confirmationRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  confirmation: {
+    color: colors.notification,
+    fontFamily: fontFamilies.bold,
+    fontSize: 12,
+  },
+  confirmationSeen: {
+    color: colors.muted,
+    fontFamily: fontFamilies.semiBold,
+  },
+  detailsLink: {
+    alignSelf: 'flex-end',
+    color: colors.primary,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+    marginTop: 10,
+  },
+  openedLabel: {
+    color: colors.cyan,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+    marginTop: 8,
+  },
+  loader: {
+    marginVertical: 28,
+  },
+  messagePanel: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: 15,
+    borderWidth: 1,
+    marginTop: 14,
+    padding: 16,
+  },
+  errorText: {
+    color: colors.notification,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  actionText: {
+    color: colors.primary,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+    marginTop: 10,
+  },
+  emptyPanel: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginTop: 12,
+    padding: 22,
+  },
+  emptyIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.brandVioletTint,
+    borderRadius: 28,
+    height: 88,
+    justifyContent: 'center',
+    width: 88,
+  },
+  emptyPlane: {
+    color: colors.primary,
+    fontSize: 36,
+  },
+  emptyTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 18,
+    marginTop: 12,
+    textAlign: 'center',
+  },
+  primaryButton: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    marginTop: 18,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  primaryText: {
+    color: colors.surface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+  },
+  pagination: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+  },
+  pageLabel: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  modalBackdrop: {
+    backgroundColor: 'rgba(37,22,56,.36)',
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  dateSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 22,
+    paddingBottom: 34,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    backgroundColor: colors.line,
+    borderRadius: 4,
+    height: 4,
+    marginBottom: 16,
+    width: 36,
+  },
+  sheetTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 20,
+  },
+  periodOption: {
+    alignItems: 'center',
+    borderBottomColor: colors.line,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    minHeight: 50,
+  },
+  periodText: {
+    color: colors.ink,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 15,
+  },
+  clearAction: {
+    alignItems: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: 8,
+  },
 })

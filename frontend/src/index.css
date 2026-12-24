@@ -53,6 +53,43 @@ body { margin: 0; min-width: 320px; background: var(--surface-canvas); }
 body { min-height: 100dvh; }
 button, input, select, textarea { font-family: inherit; }
 :focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+.app-loading {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  padding: 2rem;
+  color: var(--ink);
+  background: var(--surface-canvas);
+  text-align: center;
+}
+.app-loading-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1.1rem;
+  color: #6e35a6;
+  background: #f0e6fb;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -.08em;
+}
+.app-loading-spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid #e5d8f2;
+  border-top-color: #6e35a6;
+  border-radius: 50%;
+  animation: app-loading-spin .8s linear infinite;
+}
+.app-loading > p { margin: 0; font-size: 1rem; font-weight: 650; letter-spacing: .01em; }
+@keyframes app-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-spinner { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

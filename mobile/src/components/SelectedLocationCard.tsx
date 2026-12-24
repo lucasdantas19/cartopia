@@ -50,11 +50,40 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 28,
   },
-  check: { color: colors.surface, fontSize: 16, fontWeight: '700' },
-  copy: { flex: 1, minWidth: 0 },
-  name: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 15 },
-  details: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 13, marginTop: 2 },
-  status: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 12, marginTop: 2 },
-  change: { justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs },
-  changeText: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 14 },
+  check: {
+    color: colors.surface,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  copy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  name: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 15,
+  },
+  details: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  status: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  change: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.xs,
+  },
+  changeText: {
+    color: colors.primary,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+  },
 })

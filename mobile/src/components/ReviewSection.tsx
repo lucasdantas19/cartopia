@@ -53,10 +53,34 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.sm,
   },
-  title: { color: colors.ink, flex: 1, fontFamily: fontFamilies.bold, fontSize: 19 },
-  edit: { justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.sm },
-  editText: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 14 },
-  row: { marginTop: spacing.sm },
-  label: { color: colors.muted, fontFamily: fontFamilies.semiBold, fontSize: 12 },
-  value: { color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, lineHeight: 22 },
+  title: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fontFamilies.bold,
+    fontSize: 19,
+  },
+  edit: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.sm,
+  },
+  editText: {
+    color: colors.primary,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+  },
+  row: {
+    marginTop: spacing.sm,
+  },
+  label: {
+    color: colors.muted,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+  },
+  value: {
+    color: colors.ink,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    lineHeight: 22,
+  },
 })

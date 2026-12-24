@@ -647,7 +647,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  filterChipActive: { backgroundColor: colors.primary },
+  filterChipActive: {
+    backgroundColor: colors.primary,
+  },
   filterChipInactive: {
     backgroundColor: colors.surface,
     borderColor: colors.line,
@@ -657,8 +659,12 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semiBold,
     fontSize: 12,
   },
-  filterChipTextActive: { color: colors.surface },
-  filterChipTextInactive: { color: colors.muted },
+  filterChipTextActive: {
+    color: colors.surface,
+  },
+  filterChipTextInactive: {
+    color: colors.muted,
+  },
   activeDateRow: {
     alignItems: 'center',
     alignSelf: 'flex-start',
@@ -715,8 +721,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 42,
   },
-  openedIcon: { backgroundColor: colors.background },
-  unopenedIcon: { backgroundColor: colors.primary },
+  openedIcon: {
+    backgroundColor: colors.background,
+  },
+  unopenedIcon: {
+    backgroundColor: colors.primary,
+  },
   letterCopy: {
     flex: 1,
     gap: 2,
@@ -749,9 +759,15 @@ const styles = StyleSheet.create({
     height: 8,
     width: 8,
   },
-  cardSeparator: { height: spacing.md },
-  listBottomSpace: { height: spacing.xl },
-  footerLoader: { marginVertical: spacing.lg },
+  cardSeparator: {
+    height: spacing.md,
+  },
+  listBottomSpace: {
+    height: spacing.xl,
+  },
+  footerLoader: {
+    marginVertical: spacing.lg,
+  },
   loadMoreError: {
     alignItems: 'center',
     padding: 14,
@@ -787,7 +803,9 @@ const styles = StyleSheet.create({
     height: 10,
     width: '72%',
   },
-  skeletonLineShort: { width: '48%' },
+  skeletonLineShort: {
+    width: '48%',
+  },
   stateCard: {
     alignItems: 'center',
     marginTop: spacing.sm,

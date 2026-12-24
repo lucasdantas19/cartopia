@@ -69,16 +69,51 @@ export default function AuthScreen() {
         {registering ? (
           <View>
             <Text style={styles.label}>Nome</Text>
-            <TextInput accessibilityLabel="Nome" autoComplete="name" placeholder="Como podemos chamar você?" value={name} onChangeText={(value) => { setName(value); setFieldErrors((current) => ({ ...current, name: undefined })) }} style={styles.input} />
+            <TextInput
+              accessibilityLabel="Nome"
+              autoComplete="name"
+              placeholder="Como podemos chamar você?"
+              value={name}
+              onChangeText={(value) => {
+                setName(value)
+                setFieldErrors((current) => ({ ...current, name: undefined }))
+              }}
+              style={styles.input}
+            />
             {fieldErrors.name ? <Text style={styles.fieldError}>{fieldErrors.name}</Text> : null}
           </View>
         ) : null}
         <Text style={styles.label}>E-mail</Text>
-        <TextInput accessibilityLabel="E-mail" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="nome@exemplo.com" returnKeyType="next" value={email} onChangeText={(value) => { setEmail(value); setFieldErrors((current) => ({ ...current, email: undefined })) }} style={styles.input} />
+        <TextInput
+          accessibilityLabel="E-mail"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="nome@exemplo.com"
+          returnKeyType="next"
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value)
+            setFieldErrors((current) => ({ ...current, email: undefined }))
+          }}
+          style={styles.input}
+        />
         {fieldErrors.email ? <Text style={styles.fieldError}>{fieldErrors.email}</Text> : null}
         <Text style={styles.label}>Senha</Text>
         <View style={styles.passwordRow}>
-          <TextInput accessibilityLabel="Senha" autoComplete={registering ? 'new-password' : 'current-password'} placeholder="Sua senha" returnKeyType="done" secureTextEntry={!showPassword} value={password} onChangeText={(value) => { setPassword(value); setFieldErrors((current) => ({ ...current, password: undefined })) }} style={styles.passwordInput} />
+          <TextInput
+            accessibilityLabel="Senha"
+            autoComplete={registering ? 'new-password' : 'current-password'}
+            placeholder="Sua senha"
+            returnKeyType="done"
+            secureTextEntry={!showPassword}
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value)
+              setFieldErrors((current) => ({ ...current, password: undefined }))
+            }}
+            style={styles.passwordInput}
+          />
           <Pressable accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'} accessibilityRole="button" onPress={() => setShowPassword((current) => !current)} style={styles.showPasswordButton}>
             <Text style={styles.showPasswordText}>{showPassword ? 'Ocultar' : 'Mostrar'}</Text>
           </Pressable>
@@ -133,26 +168,148 @@ export default function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { backgroundColor: colors.background, flex: 1 },
-  keyboardView: { flex: 1 },
-  container: { backgroundColor: colors.background, flexGrow: 1, padding: spacing.xl, paddingBottom: spacing['4xl'] },
-  back: { color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 14, marginBottom: spacing['2xl'], minHeight: 44, textAlignVertical: 'center' },
-  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 36, marginBottom: spacing.sm },
-  body: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginBottom: spacing.xl },
-  label: { color: colors.ink, fontFamily: fontFamilies.semiBold, fontSize: 13, marginBottom: 6, marginTop: spacing.sm },
-  input: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginBottom: 4, minHeight: 50, paddingHorizontal: spacing.md },
-  passwordRow: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', marginBottom: 4, minHeight: 50 },
-  passwordInput: { color: colors.ink, flex: 1, fontFamily: fontFamilies.regular, fontSize: 15, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  showPasswordButton: { justifyContent: 'center', minHeight: 48, paddingHorizontal: spacing.md },
-  showPasswordText: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 12 },
-  fieldError: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 12, marginBottom: 6, marginTop: 3 },
-  passwordRequirements: { backgroundColor: colors.sand, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, marginBottom: spacing.sm, marginTop: spacing.sm, padding: spacing.md },
-  passwordRequirementsTitle: { color: colors.ink, fontFamily: fontFamilies.semiBold, fontSize: 13, marginBottom: 5 },
-  passwordRequirement: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 12, lineHeight: 19 },
-  passwordRequirementValid: { color: colors.green },
-  error: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 13, marginBottom: spacing.md },
-  button: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radii.md, justifyContent: 'center', marginTop: spacing.md, minHeight: 50, paddingHorizontal: spacing.lg },
-  buttonText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
-  switchButton: { alignItems: 'center', minHeight: 48, justifyContent: 'center', padding: spacing.md },
-  switchText: { color: colors.primaryDark, fontFamily: fontFamilies.semiBold, fontSize: 14 },
+  safeArea: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
+  keyboardView: {
+    flex: 1,
+  },
+  container: {
+    backgroundColor: colors.background,
+    flexGrow: 1,
+    padding: spacing.xl,
+    paddingBottom: spacing['4xl'],
+  },
+  back: {
+    color: colors.primary,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 14,
+    marginBottom: spacing['2xl'],
+    minHeight: 44,
+    textAlignVertical: 'center',
+  },
+  title: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 28,
+    lineHeight: 36,
+    marginBottom: spacing.sm,
+  },
+  body: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    marginBottom: spacing.xl,
+  },
+  label: {
+    color: colors.ink,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 13,
+    marginBottom: 6,
+    marginTop: spacing.sm,
+  },
+  input: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    color: colors.ink,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    marginBottom: 4,
+    minHeight: 50,
+    paddingHorizontal: spacing.md,
+  },
+  passwordRow: {
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    marginBottom: 4,
+    minHeight: 50,
+  },
+  passwordInput: {
+    color: colors.ink,
+    flex: 1,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  showPasswordButton: {
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+  },
+  showPasswordText: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 12,
+  },
+  fieldError: {
+    color: colors.notification,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    marginBottom: 6,
+    marginTop: 3,
+  },
+  passwordRequirements: {
+    backgroundColor: colors.sand,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+  },
+  passwordRequirementsTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 13,
+    marginBottom: 5,
+  },
+  passwordRequirement: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    lineHeight: 19,
+  },
+  passwordRequirementValid: {
+    color: colors.green,
+  },
+  error: {
+    color: colors.notification,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    marginBottom: spacing.md,
+  },
+  button: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    marginTop: spacing.md,
+    minHeight: 50,
+    paddingHorizontal: spacing.lg,
+  },
+  buttonText: {
+    color: colors.surface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+  },
+  switchButton: {
+    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  switchText: {
+    color: colors.primaryDark,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 14,
+  },
 })

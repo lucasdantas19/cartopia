@@ -72,12 +72,8 @@ function App() {
   return (
     <Suspense fallback={(
       <main className="app-loading" role="status" aria-live="polite" aria-label="A preparar o Cartopia">
-        <img className="app-loading-logo" src="/brand/logo-horizontal.svg" alt="Cartopia" />
-        <div className="app-loading-scene" aria-hidden="true">
-          <span className="app-loading-route" />
-          <span className="app-loading-envelope">✉</span>
-          <span className="app-loading-sparkle">✦</span>
-        </div>
+        <span className="app-loading-mark" aria-hidden="true">C</span>
+        <span className="app-loading-spinner" aria-hidden="true" />
         <p>Preparando sua próxima aventura</p>
       </main>
     )}>

@@ -47,5 +47,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textAlign: 'center',
   },
-  action: { marginTop: spacing.lg },
+  action: {
+    marginTop: spacing.lg,
+  },
 })

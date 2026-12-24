@@ -96,7 +96,15 @@ export default function RecipientsScreen() {
         <View style={styles.formCard}>
           <Text style={styles.sectionTitle}>{editingId ? 'Editar destinatário' : 'Adicionar destinatário'}</Text>
           <TextInput accessibilityLabel="Nome do destinatário" onChangeText={setName} placeholder="Nome" style={styles.input} value={name} />
-          <TextInput accessibilityLabel="E-mail do destinatário" autoCapitalize="none" keyboardType="email-address" onChangeText={setEmail} placeholder="E-mail (opcional)" style={styles.input} value={email} />
+          <TextInput
+            accessibilityLabel="E-mail do destinatário"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            onChangeText={setEmail}
+            placeholder="E-mail (opcional)"
+            style={styles.input}
+            value={email}
+          />
           <TextInput accessibilityLabel="Apelido do destinatário" onChangeText={setNickname} placeholder="Apelido (opcional)" style={styles.input} value={nickname} />
           <Pressable accessibilityRole="button" disabled={saving} onPress={() => void addRecipient()} style={styles.primaryButton}>
             {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>{editingId ? 'Atualizar destinatário' : 'Salvar destinatário'}</Text>}
@@ -152,30 +160,167 @@ export default function RecipientsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { backgroundColor: colors.background, flex: 1 },
-  container: { flexGrow: 1, padding: spacing.xl, paddingBottom: 40 },
-  back: { color: colors.primary, fontFamily: fontFamilies.semiBold, fontSize: 14, marginBottom: 24, minHeight: 44, textAlignVertical: 'center' },
-  eyebrow: { color: colors.primary, fontFamily: fontFamilies.bold, fontSize: 11, letterSpacing: 1.4, marginBottom: 8 },
-  title: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 36 },
-  description: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 14, lineHeight: 21, marginTop: 6 },
-  formCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 20, padding: spacing.lg },
-  sectionTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 17, marginBottom: 12 },
-  input: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginTop: 10, minHeight: 48, paddingHorizontal: 12 },
-  primaryButton: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radii.md, justifyContent: 'center', minHeight: 48, marginTop: 12 },
-  primaryText: { color: colors.surface, fontFamily: fontFamilies.bold, fontSize: 14 },
-  search: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.md, borderWidth: 1, color: colors.ink, fontFamily: fontFamilies.regular, fontSize: 15, marginTop: 20, minHeight: 48, paddingHorizontal: 12 },
-  error: { color: colors.notification, fontFamily: fontFamilies.regular, fontSize: 13, lineHeight: 19, marginTop: 16 },
-  loading: { marginVertical: 28 },
-  empty: { color: colors.muted, marginTop: 24 },
-  card: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: radii.lg, borderWidth: 1, marginTop: 12, padding: 16 },
-  cardTitle: { color: colors.ink, fontFamily: fontFamilies.bold, fontSize: 16 },
-  cardSub: { color: colors.muted, fontFamily: fontFamilies.regular, fontSize: 13, marginTop: 5 },
-  removeButton: { alignSelf: 'flex-start', justifyContent: 'center', marginTop: 12, minHeight: 40 },
-  actions: { flexDirection: 'row', gap: 18 },
-  actionText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
-  removeText: { color: '#b42318', fontSize: 14, fontWeight: '700' },
-  cancelButton: { alignItems: 'center', justifyContent: 'center', minHeight: 42, marginTop: 6 },
-  cancelText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
-  pagination: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
-  pageLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  safeArea: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    padding: spacing.xl,
+    paddingBottom: 40,
+  },
+  back: {
+    color: colors.primary,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 14,
+    marginBottom: 24,
+    minHeight: 44,
+    textAlignVertical: 'center',
+  },
+  eyebrow: {
+    color: colors.primary,
+    fontFamily: fontFamilies.bold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    marginBottom: 8,
+  },
+  title: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 28,
+    lineHeight: 36,
+  },
+  description: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 6,
+  },
+  formCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    marginTop: 20,
+    padding: spacing.lg,
+  },
+  sectionTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 17,
+    marginBottom: 12,
+  },
+  input: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    color: colors.ink,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    marginTop: 10,
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  primaryButton: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    justifyContent: 'center',
+    minHeight: 48,
+    marginTop: 12,
+  },
+  primaryText: {
+    color: colors.surface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 14,
+  },
+  search: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    color: colors.ink,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    marginTop: 20,
+    minHeight: 48,
+    paddingHorizontal: 12,
+  },
+  error: {
+    color: colors.notification,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 16,
+  },
+  loading: {
+    marginVertical: 28,
+  },
+  empty: {
+    color: colors.muted,
+    marginTop: 24,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.line,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    marginTop: 12,
+    padding: 16,
+  },
+  cardTitle: {
+    color: colors.ink,
+    fontFamily: fontFamilies.bold,
+    fontSize: 16,
+  },
+  cardSub: {
+    color: colors.muted,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+    marginTop: 5,
+  },
+  removeButton: {
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    marginTop: 12,
+    minHeight: 40,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 18,
+  },
+  actionText: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  removeText: {
+    color: '#b42318',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  cancelButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 42,
+    marginTop: 6,
+  },
+  cancelText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pagination: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 20,
+  },
+  pageLabel: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
 })

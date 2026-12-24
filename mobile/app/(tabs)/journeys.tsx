@@ -582,11 +582,34 @@ export function JourneysScreen({ initialSection }: { initialSection?: 'incoming'
 }
 
 const styles = StyleSheet.create({
-  safeArea: { backgroundColor: colors.background, flex: 1 },
-  container: { backgroundColor: colors.background, flexGrow: 1, padding: 20, paddingBottom: 32 },
-  eyebrow: { color: colors.primary, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8 },
-  title: { color: colors.ink, fontSize: 28, fontWeight: '800', lineHeight: 36 },
-  intro: { color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 6 },
+  safeArea: {
+    backgroundColor: colors.background,
+    flex: 1,
+  },
+  container: {
+    backgroundColor: colors.background,
+    flexGrow: 1,
+    padding: 20,
+    paddingBottom: 32,
+  },
+  eyebrow: {
+    color: colors.primary,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    marginBottom: 8,
+  },
+  title: {
+    color: colors.ink,
+    fontSize: 28,
+    fontWeight: '800',
+    lineHeight: 36,
+  },
+  intro: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 6,
+  },
   segment: {
     backgroundColor: colors.sand,
     borderRadius: 14,
@@ -603,16 +626,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
   },
-  segmentSelected: { backgroundColor: colors.surface },
-  segmentText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
-  segmentTextSelected: { color: colors.primaryDark },
-  loading: { marginVertical: 32 },
-  card: { marginBottom: 14, padding: 16 },
-  cardTitle: { color: colors.ink, fontSize: 17, fontWeight: '800', marginTop: 10 },
-  cardRoute: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 5 },
-  progressHeading: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
-  progressLabel: { color: colors.muted, fontSize: 13 },
-  progressPercent: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  segmentSelected: {
+    backgroundColor: colors.surface,
+  },
+  segmentText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  segmentTextSelected: {
+    color: colors.primaryDark,
+  },
+  loading: {
+    marginVertical: 32,
+  },
+  card: {
+    marginBottom: 14,
+    padding: 16,
+  },
+  cardTitle: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 10,
+  },
+  cardRoute: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 5,
+  },
+  progressHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  progressLabel: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  progressPercent: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: '800',
+  },
   progressTrack: {
     backgroundColor: colors.brandVioletTint,
     borderRadius: 99,
@@ -620,9 +677,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
     overflow: 'hidden',
   },
-  progressValue: { backgroundColor: colors.primary, borderRadius: 99, height: 7 },
-  arrival: { color: colors.muted, fontSize: 13, marginTop: 12 },
-  cardActions: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  progressValue: {
+    backgroundColor: colors.primary,
+    borderRadius: 99,
+    height: 7,
+  },
+  arrival: {
+    color: colors.muted,
+    fontSize: 13,
+    marginTop: 12,
+  },
+  cardActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
   cardButton: {
     alignItems: 'center',
     borderColor: colors.line,
@@ -636,7 +705,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 12,
   },
-  cardButtonText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+  cardButtonText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
   cardLetterButton: {
     alignItems: 'center',
     backgroundColor: colors.primary,
@@ -646,7 +719,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 12,
   },
-  cardLetterButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
+  cardLetterButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
   letterModalBackdrop: {
     alignItems: 'center',
     backgroundColor: 'rgba(36, 27, 53, 0.55)',
@@ -663,11 +740,35 @@ const styles = StyleSheet.create({
     padding: 24,
     width: '100%',
   },
-  letterModalClose: { alignSelf: 'flex-end', minHeight: 36, minWidth: 36 },
-  letterModalCloseText: { color: colors.muted, fontSize: 28, lineHeight: 32, textAlign: 'center' },
-  letterModalTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', marginBottom: 16 },
-  messageEyebrow: { color: colors.primary, fontSize: 12, fontWeight: '800', letterSpacing: 1.5, marginBottom: 12 },
-  messageText: { color: colors.ink, fontSize: 19, lineHeight: 29 },
+  letterModalClose: {
+    alignSelf: 'flex-end',
+    minHeight: 36,
+    minWidth: 36,
+  },
+  letterModalCloseText: {
+    color: colors.muted,
+    fontSize: 28,
+    lineHeight: 32,
+    textAlign: 'center',
+  },
+  letterModalTitle: {
+    color: colors.ink,
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 16,
+  },
+  messageEyebrow: {
+    color: colors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    marginBottom: 12,
+  },
+  messageText: {
+    color: colors.ink,
+    fontSize: 19,
+    lineHeight: 29,
+  },
   emptyCard: {
     backgroundColor: colors.surface,
     borderColor: colors.line,
@@ -675,12 +776,41 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 20,
   },
-  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', marginBottom: 6 },
-  empty: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  errorPanel: { backgroundColor: colors.coralTint, borderColor: colors.line, borderRadius: 14, borderWidth: 1, marginTop: 16, padding: 16 },
-  error: { color: colors.notification, fontSize: 14, lineHeight: 21 },
-  retryButton: { alignSelf: 'flex-start', justifyContent: 'center', marginTop: 10, minHeight: 44 },
-  retryText: { color: colors.primary, fontSize: 15, fontWeight: '800' },
+  emptyTitle: {
+    color: colors.ink,
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  empty: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  errorPanel: {
+    backgroundColor: colors.coralTint,
+    borderColor: colors.line,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 16,
+    padding: 16,
+  },
+  error: {
+    color: colors.notification,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    marginTop: 10,
+    minHeight: 44,
+  },
+  retryText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
   primaryButton: {
     alignItems: 'center',
     backgroundColor: colors.primary,
@@ -690,7 +820,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 18,
   },
-  primaryButtonText: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
+  primaryButtonText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+  },
   secondaryButton: {
     alignItems: 'center',
     borderColor: colors.line,
@@ -700,10 +834,26 @@ const styles = StyleSheet.create({
     marginTop: 18,
     minHeight: 48,
   },
-  secondaryButtonText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-  localSection: { marginTop: 18 },
-  localTitle: { color: colors.ink, fontSize: 20, fontWeight: '800' },
-  localDescription: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 14, marginTop: 6 },
+  secondaryButtonText: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  localSection: {
+    marginTop: 18,
+  },
+  localTitle: {
+    color: colors.ink,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  localDescription: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 14,
+    marginTop: 6,
+  },
   localCard: {
     backgroundColor: '#ffffff',
     borderColor: '#eee8f7',
@@ -726,9 +876,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 44,
   },
-  localOpenText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
-  localRemoveButton: { justifyContent: 'center', minHeight: 44 },
-  localRemoveText: { color: colors.muted, fontSize: 14, fontWeight: '700' },
+  localOpenText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  localRemoveButton: {
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  localRemoveText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   pagination: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -745,8 +906,16 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
   },
-  paginationButtonText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
-  paginationLabel: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  paginationButtonText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  paginationLabel: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
 })
 
 export default JourneysScreen

@@ -108,8 +108,14 @@ export function SimultaneousDeliveryMap({ deliveries, fetchedAt, selectedId, onS
 }
 
 const styles = StyleSheet.create({
-  container: { height: 420, borderRadius: 18, overflow: 'hidden' },
-  map: { flex: 1 },
+  container: {
+    height: 420,
+    borderRadius: 18,
+    overflow: 'hidden',
+  },
+  map: {
+    flex: 1,
+  },
   marker: {
     alignItems: 'center',
     backgroundColor: '#fff',
@@ -119,8 +125,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 54,
   },
-  courierImage: { borderRadius: 22, height: 44, width: 44 },
-  fallback: { fontSize: 25 },
+  courierImage: {
+    borderRadius: 22,
+    height: 44,
+    width: 44,
+  },
+  fallback: {
+    fontSize: 25,
+  },
   showAllButton: {
     position: 'absolute',
     top: 12,
@@ -131,5 +143,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     elevation: 3,
   },
-  showAllText: { color: '#7c3aed', fontWeight: '800' },
+  showAllText: {
+    color: '#7c3aed',
+    fontWeight: '800',
+  },
 })
