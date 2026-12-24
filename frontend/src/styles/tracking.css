@@ -1,0 +1,504 @@
+/* Tracking state and journey display. */
+.tracking-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 2.3rem;
+}
+.tracking-header h1 {
+  margin-bottom: 0.65rem;
+  font-size: clamp(2.8rem, 7vw, 5rem);
+}
+.tracking-header .lead {
+  margin-bottom: 0;
+}
+.status-pill {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--sand);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.status-pill.delivered {
+  color: #356b56;
+  background: #dfeee4;
+}
+.status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--coral);
+}
+.delivered .status-dot {
+  background: #5b9a76;
+}
+.journey-card {
+  position: relative;
+  padding: 2rem;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  color: var(--cream);
+  background: var(--ink);
+  box-shadow: 0 18px 40px rgba(47, 56, 54, 0.16);
+}
+.journey-card::after {
+  position: absolute;
+  right: -4rem;
+  top: -5rem;
+  width: 12rem;
+  height: 12rem;
+  border: 1px solid rgba(227, 182, 93, 0.24);
+  border-radius: 50%;
+  content: '';
+}
+.journey-meta,
+.journey-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #d8e3e6;
+  font-size: 0.78rem;
+}
+.journey-meta span:nth-child(2) {
+  color: #f0cb75;
+  font-weight: 700;
+}
+.journey-line {
+  position: relative;
+  height: 3.3rem;
+  margin: 1rem 0 0.2rem;
+  display: flex;
+  align-items: center;
+}
+.journey-line::before {
+  content: '';
+  position: absolute;
+  left: 0.35rem;
+  right: 0.35rem;
+  height: 2px;
+  background: #5a6f78;
+}
+.journey-fill {
+  position: absolute;
+  left: 0.35rem;
+  height: 3px;
+  min-width: 0;
+  background: var(--peach);
+  transition: width 0.5s linear;
+}
+.journey-node {
+  position: absolute;
+  z-index: 1;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--peach);
+  box-shadow: 0 0 0 2px var(--peach);
+}
+.journey-node.start {
+  left: 0;
+}
+.journey-node.end {
+  right: 0;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--coral);
+}
+.courier-icon {
+  position: absolute;
+  z-index: 2;
+  top: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--peach);
+  font-size: 1.2rem;
+  transition:
+    left 0.5s linear,
+    transform 0.5s ease;
+  filter: drop-shadow(0 3px 5px rgba(47, 56, 54, 0.3));
+}
+.courier-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: courier-bob 1.2s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+}
+.journey-footer {
+  align-items: center;
+  color: #b9cbd0;
+}
+.journey-footer strong {
+  color: var(--peach);
+  font-size: 0.82rem;
+}
+.playful-journey-card {
+  margin-bottom: 1.2rem;
+  padding: 1.5rem;
+  border: 1px solid #d3c9e6;
+  border-radius: var(--radius-card);
+  background: linear-gradient(145deg, #f0ecfa, #fffaf0);
+  box-shadow: 8px 8px 0 rgba(227, 182, 93, 0.35);
+}
+.playful-journey-heading,
+.playful-journey-labels,
+.playful-journey-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.playful-journey-heading {
+  align-items: start;
+}
+.playful-journey-heading .eyebrow {
+  margin-bottom: 0.45rem;
+}
+.playful-journey-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 1.45rem var(--display);
+}
+.playful-journey-heading > strong {
+  color: var(--coral);
+  font: 700 1.25rem var(--mono);
+}
+.playful-journey-line {
+  position: relative;
+  height: 3.25rem;
+  margin: 1.25rem 0.35rem 0.35rem;
+  display: flex;
+  align-items: center;
+}
+.playful-journey-line::before {
+  position: absolute;
+  left: 0.3rem;
+  right: 0.3rem;
+  height: 3px;
+  border-radius: 99px;
+  background: #d4c5e9;
+  content: '';
+}
+.playful-journey-fill {
+  position: absolute;
+  left: 0.3rem;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--coral);
+  transition: width 0.5s linear;
+}
+.playful-journey-node {
+  position: absolute;
+  z-index: 1;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 3px solid #fffaf0;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--coral);
+}
+.playful-journey-node.start {
+  left: 0;
+}
+.playful-journey-node.end {
+  right: 0;
+  background: var(--peach);
+  box-shadow: 0 0 0 2px var(--peach);
+}
+.playful-journey-courier {
+  position: absolute;
+  z-index: 2;
+  top: -0.1rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid var(--coral);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 4px 10px rgba(32, 56, 68, 0.15);
+}
+.playful-journey-courier img {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  object-fit: cover;
+  animation: courier-bob 1.2s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+}
+.playful-journey-labels {
+  align-items: start;
+}
+.playful-journey-labels > div {
+  min-width: 0;
+}
+.playful-journey-labels small,
+.playful-journey-labels strong {
+  display: block;
+}
+.playful-journey-labels small {
+  color: var(--coral);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.playful-journey-labels strong {
+  max-width: 15rem;
+  margin-top: 0.25rem;
+  color: var(--ink);
+  font: 700 1rem var(--display);
+}
+.playful-journey-destination {
+  text-align: right;
+}
+.playful-journey-footer {
+  margin-top: 1.1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.playful-journey-footer strong {
+  color: var(--coral);
+}
+.journey-passport {
+  margin: 1.2rem 0 2.2rem;
+  padding: 1.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 10px 28px rgba(32, 56, 68, 0.06);
+}
+.passport-heading,
+.passport-route,
+.passport-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.passport-heading {
+  align-items: start;
+  padding-bottom: 1rem;
+  border-bottom: 1px dashed var(--line);
+}
+.passport-kicker {
+  margin: 0 0 0.25rem;
+  color: var(--coral);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.passport-heading h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.passport-code {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #d3c9e6;
+  border-radius: 0.35rem;
+  color: var(--coral);
+  background: #f0ecfa;
+  font: 700 0.68rem var(--mono);
+  letter-spacing: 0.08em;
+}
+.passport-route {
+  align-items: center;
+  padding: 1.15rem 0;
+}
+.passport-route > div {
+  min-width: 0;
+}
+.passport-route span:not(.passport-route-line),
+.passport-meta span {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.passport-route strong {
+  display: block;
+  color: var(--ink);
+  font: 700 1.15rem var(--display);
+}
+.passport-destination {
+  text-align: right;
+}
+.passport-route-line {
+  flex: 1;
+  color: var(--peach);
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-align: center;
+  white-space: nowrap;
+}
+.passport-live-status {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid rgba(var(--brand-primary-rgb), 0.3);
+  border-left: 4px solid var(--coral);
+  border-radius: 0 0.7rem 0.7rem 0;
+  background: linear-gradient(100deg, rgba(240, 236, 250, 0.72), rgba(255, 249, 237, 0.7));
+}
+.passport-live-status-dot {
+  display: block;
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--cream);
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px rgba(var(--brand-primary-rgb), 0.2);
+}
+.passport-live-status div {
+  min-width: 0;
+}
+.passport-live-status span:not(.passport-live-status-dot) {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--coral);
+  font: 700 0.62rem var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.passport-live-status strong {
+  display: block;
+  color: var(--ink);
+  font: 700 0.98rem/1.3 var(--display);
+}
+.passport-meta {
+  padding: 0.85rem 0 1rem;
+  border-top: 1px solid rgba(221, 214, 233, 0.7);
+}
+.passport-meta > div {
+  min-width: 0;
+}
+.passport-meta strong {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.passport-meta em {
+  display: block;
+  margin-top: 0.18rem;
+  color: var(--coral);
+  font-size: 0.68rem;
+}
+.passport-stamps {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.passport-stamp {
+  padding: 0.35rem 0.55rem;
+  border: 1px dashed #c3bdcf;
+  border-radius: 0.3rem;
+  color: #a1a0ad;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: rotate(-1deg);
+}
+.passport-stamp:nth-child(2) {
+  transform: rotate(1deg);
+}
+.passport-stamp:nth-child(3) {
+  transform: rotate(-2deg);
+}
+.passport-stamp.stamped {
+  border-color: var(--leaf);
+  color: var(--leaf);
+  background: #edf4f0;
+}
+.passport-stamp.current {
+  border-color: var(--coral);
+  border-style: solid;
+  color: var(--coral);
+  background: #fff1ed;
+  box-shadow: 2px 2px 0 rgba(227, 182, 93, 0.5);
+}
+.realtime-indicator {
+  margin: -0.5rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+.tracking-sync-status {
+  margin: 0.65rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+.tracking-sync-status.unavailable {
+  color: var(--danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.delivery-map-wrapper {
+  position: relative;
+  min-height: 18rem;
+  margin: 1rem 0 2.2rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  background: #dcebee;
+  box-shadow: 0 12px 30px rgba(32, 56, 68, 0.1);
+}
+.delivery-map-recenter {
+  position: absolute;
+  z-index: 2;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  color: var(--ink);
+  background: rgba(255, 250, 240, 0.94);
+  box-shadow: 0 3px 10px rgba(47, 56, 54, 0.14);
+  cursor: pointer;
+  font: 700 0.72rem var(--body);
+}
+.delivery-map-recenter:hover {
+  background: var(--cream);
+}
+.delivery-map-surprise {
+  position: absolute;
+  z-index: 2;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  max-width: 15rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.55rem;
+  color: var(--ink);
+  background: rgba(255, 250, 240, 0.94);
+  font: 700 0.72rem var(--body);
+  box-shadow: 0 3px 10px rgba(47, 56, 54, 0.14);
+}

@@ -1,0 +1,264 @@
+/* Saved places, people, and settings. */
+.saved-item {
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: start;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+.saved-item-default {
+  border-left: 3px solid var(--coral);
+  padding-left: 0.65rem;
+}
+.saved-item-icon {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.5rem;
+  color: var(--coral);
+  background: #f0ecfa;
+  font-size: 0.95rem;
+}
+.saved-item-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+.saved-item-icon-place {
+  align-self: center;
+  justify-self: center;
+  margin: 0 !important;
+  border-radius: 50% 0.5rem 50% 50%;
+  color: #39727b;
+  background: #e6f0f2;
+  transform: rotate(-8deg);
+}
+.saved-item-icon-place svg {
+  display: block;
+  margin: 0;
+  transform: rotate(8deg);
+}
+.saved-item-icon-person {
+  border-radius: 50%;
+  color: #7668b5;
+  background: #f0ecfa;
+}
+.saved-item-icon-letter {
+  border-radius: 0.5rem 0.5rem 0.25rem 0.5rem;
+  color: #b26a00;
+  background: #fff4d8;
+}
+.saved-item-avatar {
+  display: grid !important;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  overflow: visible !important;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  color: #fff !important;
+  font: 700 0.85rem/1 var(--body) !important;
+  text-align: center;
+  white-space: normal !important;
+  box-shadow: 0 3px 8px rgba(32, 56, 68, 0.15);
+}
+.saved-item-avatar-place {
+  border-radius: 0.7rem 50% 0.7rem 50%;
+}
+.saved-item-avatar-preference {
+  border-radius: 50% 0.7rem 50% 0.7rem;
+}
+.agenda-search {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0.7rem;
+}
+.agenda-search label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.agenda-search input {
+  height: 2.55rem;
+  font-size: 0.8rem;
+}
+.agenda-search .button {
+  justify-self: start;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.76rem;
+}
+.saved-item-edit-form {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.35rem 0 0.75rem 2.45rem;
+  padding: 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.4);
+}
+.saved-item-edit-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.saved-item-edit-form input {
+  min-height: 2.4rem;
+  font-size: 0.8rem;
+}
+.saved-location-edit-map {
+  margin: 0.15rem 0 0.25rem;
+}
+.saved-location-edit-map .location-picker {
+  margin-top: 0;
+}
+.saved-item-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.saved-item strong,
+.saved-item span {
+  display: block;
+}
+.saved-item strong {
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+.saved-item span {
+  margin-top: 0.15rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved-item .text-button {
+  font-size: 0.7rem;
+}
+.saved-item-badge {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--coral);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+.saved-item-actions {
+  display: flex;
+  grid-column: 2;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  color: var(--coral);
+  background: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) {
+  border-color: var(--coral);
+  background: #f0ecfa;
+}
+.icon-button.danger {
+  color: var(--danger);
+}
+.icon-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.icon-button:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+.account-workspace .saved-item .text-button {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.35rem;
+}
+.recipient-deliveries-section {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .account-columns {
+    grid-template-columns: 1fr;
+  }
+  .topbar-note {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .account-pagination {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .account-pagination span {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+  .account-pagination .button {
+    flex: 1;
+  }
+}
+@media (max-width: 720px) {
+  .account-overview {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .tracked-delivery-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .tracked-delivery-fields {
+    grid-template-columns: 1fr;
+  }
+  .tracked-delivery-fields label {
+    margin-top: 0.25rem;
+  }
+  .tracked-delivery-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .tracked-delivery-card-actions {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 620px) {
+  .account-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .account-logout {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .account-overview {
+    gap: 0.5rem;
+  }
+  .account-stat {
+    display: block;
+    padding: 0.7rem;
+  }
+  .account-stat-icon {
+    margin-bottom: 0.5rem;
+  }
+}

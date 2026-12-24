@@ -71,6 +71,7 @@ jobs:
           VITE_MAPBOX_ACCESS_TOKEN: ${{ vars.VITE_MAPBOX_ACCESS_TOKEN }}
         run: |
           npm ci
+          npm run format:css:check
           npm test
           npm run build
       - name: Build backend release dependencies
