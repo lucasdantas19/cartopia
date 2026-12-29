@@ -4,7 +4,7 @@ import { getAuthToken } from '../../services/api'
 
 interface ShellProps {
   children: ReactNode
-  eyebrow?: string
+  eyebrow?: string | null
   onHome: () => void
   onPrivacy: () => void
   onAccount?: () => void
@@ -36,7 +36,7 @@ export function Shell({ children, eyebrow = 'Cartas que atravessam mundos', onHo
         )}
       </header>
       <main className="page-content">
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         {children}
       </main>
       <InstallAppPrompt />

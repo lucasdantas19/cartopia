@@ -11,6 +11,8 @@
 }
 .letter-demo {
   width: min(92vw, 30rem);
+  max-height: min(90vh, 52rem);
+  overflow-y: auto;
   text-align: center;
   margin: auto;
 }
@@ -50,22 +52,89 @@
   font-size: 1.6rem;
   cursor: pointer;
 }
-.demo-trip {
+.demo-recipient-note {
+  max-width: 24rem;
+  margin: 0 auto 1rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.demo-map {
   position: relative;
-  height: 5rem;
-  margin: 1.8rem 2rem 0;
+  height: 10rem;
+  margin: 1.2rem 0 0.7rem;
+  overflow: hidden;
+  border: 1px solid #d9d2df;
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 18% 22%, rgba(169, 200, 167, 0.35) 0 11%, transparent 12%),
+    radial-gradient(ellipse at 78% 76%, rgba(169, 200, 167, 0.32) 0 13%, transparent 14%),
+    #f2f0e9;
+  text-align: left;
 }
-.demo-trip::before {
-  content: '';
-  position: absolute;
-  inset: 50% 0 auto;
-  border-top: 3px dotted var(--brand-primary);
+.demo-map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.demo-trip img {
+.demo-map-road {
+  fill: none;
+  stroke: #d8d3c8;
+  stroke-linecap: round;
+  stroke-width: 8;
+  vector-effect: non-scaling-stroke;
+}
+.demo-map-route {
+  fill: none;
+  stroke: var(--coral);
+  stroke-dasharray: 5 5;
+  stroke-linecap: round;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.demo-map-origin,
+.demo-map-destination {
+  stroke: #fcfbff;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.demo-map-origin {
+  fill: var(--brand-primary);
+}
+.demo-map-destination {
+  fill: var(--coral);
+}
+.demo-map-letter circle {
+  fill: #fcfbff;
+  stroke: var(--coral);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.demo-map-letter text {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.demo-map-label {
   position: absolute;
-  width: 5rem;
-  left: 100%;
-  transform: translateX(-50%);
+  bottom: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid rgba(217, 210, 223, 0.85);
+  border-radius: 0.45rem;
+  color: var(--ink);
+  background: rgba(252, 251, 255, 0.92);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+.demo-map-label.origin {
+  left: 0.5rem;
+}
+.demo-map-label.destination {
+  right: 0.5rem;
+}
+.demo-recipient-status {
+  margin: 0.5rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   .demo-trip[data-flying='true'] img {
@@ -228,6 +297,70 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
+.letter-photo-add {
+  display: grid;
+  flex: 0 1 13rem;
+  width: min(100%, 13rem);
+  min-width: 0;
+  align-content: start;
+  justify-items: stretch;
+  gap: 0;
+  margin: 0.35rem;
+  padding: 0.65rem 0.65rem 0.85rem;
+  border: 0;
+  color: #322b27;
+  background: #fffefa;
+  box-shadow: 0 5px 16px #30204420;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  transform: rotate(-1.2deg);
+  transition: box-shadow 150ms ease, transform 150ms ease;
+}
+.letter-photo-add:hover:not(:disabled) {
+  box-shadow: 0 8px 20px #30204430;
+  transform: rotate(0deg) translateY(-2px);
+}
+.letter-photo-add:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  outline-offset: 3px;
+}
+.letter-photo-add:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.letter-photo-add-picture {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  place-items: center;
+  background: #eee9e1;
+}
+.letter-photo-add-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-default));
+}
+.letter-photo-add-caption {
+  display: grid;
+  min-height: 2.3rem;
+  place-items: center;
+  color: #62574f;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.letter-photo-add-icon svg {
+  width: 1.45rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
 .letter-photo-cropper {
   display: grid;
   width: min(100%, 18rem);
@@ -268,6 +401,25 @@
   font-size: 0.75rem;
   text-align: center;
 }
+.letter-photo-zoom-control {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  color: var(--ink);
+  background: var(--surface-default);
+  font-size: 0.8rem;
+}
+.letter-photo-zoom-control > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.letter-photo-zoom-control output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .letter-photo-crop-controls {
   border: 1px solid var(--line);
   border-radius: 0.6rem;
@@ -300,11 +452,20 @@
   width: 100%;
   accent-color: var(--brand-primary);
 }
+.letter-photo-center {
+  width: 100%;
+  margin-top: 0.75rem;
+}
 .letter-photo-crop-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 0.6rem;
+}
+.letter-photo-crop-actions .button {
+  min-width: 0;
+  padding: 0.75rem 0.85rem;
+  text-align: center;
 }
 .polaroid figcaption {
   padding: 0.55rem 0.15rem 0.1rem;
@@ -376,10 +537,10 @@
     padding-bottom: 1rem;
   }
   .print-brand {
-    font:
-      700 18pt/1.2 system-ui,
-      sans-serif;
-    color: #7028e4;
+    display: block;
+    width: 9rem;
+    height: auto;
+    margin: 0 auto;
   }
   .print-letter header p {
     margin: 0.35rem 0 0;

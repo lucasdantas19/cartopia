@@ -83,7 +83,7 @@ export function LetterReveal({
         <EnvelopeScene message={message} photos={photos} state={visualState} onOpened={() => setVisualState('opened')} />
         <section className="print-letter" aria-label="Versão para impressão">
           <header>
-            <span className="print-brand">✉ Cartopia</span>
+            <img className="print-brand" src="/brand/logo-horizontal.svg" alt="Cartopia" />
             <p>Uma carta para guardar</p>
           </header>
           <p className="print-destination">Para <strong>{recipientName}</strong></p>

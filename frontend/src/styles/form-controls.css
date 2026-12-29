@@ -37,6 +37,69 @@
   color: var(--danger);
   font-size: 0.82rem;
 }
+.validation-alert-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(32, 27, 43, 0.48);
+  animation: validation-alert-fade-in 160ms ease-out both;
+}
+.validation-alert {
+  width: min(100%, 26rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1.6rem;
+  border: 1px solid #f0d7d3;
+  border-radius: 1.1rem;
+  background: var(--surface, #fffdfa);
+  box-shadow: 0 18px 55px rgba(31, 22, 43, 0.24);
+  text-align: center;
+  animation: validation-alert-pop-in 180ms ease-out both;
+}
+.validation-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border: 3px solid #f0b9b1;
+  border-radius: 50%;
+  color: #b94439;
+  font: 700 2rem/1 var(--body);
+}
+.validation-alert h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 1.25rem var(--display);
+}
+.validation-alert p {
+  max-width: 38ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.validation-alert-action {
+  min-width: 9rem;
+  margin-top: 0.25rem;
+}
+@keyframes validation-alert-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes validation-alert-pop-in {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .validation-alert-backdrop,
+  .validation-alert {
+    animation: none;
+  }
+}
 .text-button {
   border: 0;
   background: none;

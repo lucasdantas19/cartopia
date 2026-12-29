@@ -11,6 +11,7 @@ import { DeliveryCreationSuccess } from '../components/delivery/DeliveryCreation
 import { Shell } from '../components/layout/Shell'
 import type { AccessRole, CreateDeliveryInput, CreateDeliveryStep, DeliveryMode, DestinationSource, UnlockType } from '../domain/delivery/types'
 import { guidedStepForErrors, restoreGuidedStep, restoreLegacyGuidedStep, restoreVersionTwoGuidedStep, restoreVersionThreeGuidedStep } from '../utils/guidedCreation'
+import { localDateTimeToIso, splitLocalDateTime, updateLocalDateTimeParts } from '../utils/localDateTimeInput'
 
 interface CreatePageProps {
   onTrack: (publicId: string, token: string, role?: AccessRole) => void
@@ -56,9 +57,13 @@ function readCreatedDelivery(): CreatedDelivery | null {
   }
 }
 
+const initialArrivalAt = toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000))
+const initialArrivalParts = splitLocalDateTime(initialArrivalAt)
+
 const initialForm: CreateDeliveryInput = {
   message: '', sender_name: '', recipient_name: '', origin: '', origin_location: null,
-  delivery_mode: 'real', unlock_type: 'none', destination: '', destination_location: null, destination_source: 'specific', arrival_at: toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)), courier: 'paper-swallow',
+  delivery_mode: 'real', unlock_type: 'none', destination: '', destination_location: null, destination_source: 'specific', arrival_at: initialArrivalAt,
+  arrival_date: initialArrivalParts.date, arrival_time: initialArrivalParts.time, courier: 'paper-swallow',
   final_duration_minutes: 30, steps: [], route_visibility: 'full',
 }
 
@@ -94,8 +99,26 @@ function readDeliveryDraft(): DeliveryDraft | null {
       typeof draftForm.route_visibility !== 'string'
     ) return null
 
+    const savedArrivalParts = splitLocalDateTime(draftForm.arrival_at ?? initialForm.arrival_at)
+    const steps = Array.isArray(draftForm.steps)
+      ? draftForm.steps.map((step) => {
+          const savedParts = splitLocalDateTime(step.arrival_at)
+          return {
+            ...step,
+            arrival_date: step.arrival_date ?? savedParts.date,
+            arrival_time: step.arrival_time ?? savedParts.time,
+          }
+        })
+      : []
+
     return {
-      form: { ...initialForm, ...draftForm, steps: Array.isArray(draftForm.steps) ? draftForm.steps : [] },
+      form: {
+        ...initialForm,
+        ...draftForm,
+        arrival_date: draftForm.arrival_date ?? savedArrivalParts.date,
+        arrival_time: draftForm.arrival_time ?? savedArrivalParts.time,
+        steps,
+      },
       adventureEnabled: value.adventureEnabled === true,
       creationMode: value.creationMode === 'guided' ? 'guided' : 'classic',
       guidedStep: value.guidedVersion === 4
@@ -127,7 +150,14 @@ function hasDeliveryDraft(form: CreateDeliveryInput, adventureEnabled: boolean):
 }
 
 function newStep(): CreateDeliveryStep {
-  return { id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `step-${Date.now()}-${Math.random()}`, title: '', description: '', arrival_at: '' }
+  return {
+    id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `step-${Date.now()}-${Math.random()}`,
+    title: '',
+    description: '',
+    arrival_at: '',
+    arrival_date: '',
+    arrival_time: '',
+  }
 }
 
 export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePageProps) {
@@ -202,15 +232,39 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   }, [creationMode, guidedStep, form.recipient_email, form.delivery_mode, form.destination_source])
 
   function updateField(field: keyof CreateDeliveryInput, value: string | number) {
-    setForm((current) => ({ ...current, [field]: value }))
-    setFieldErrors((current) => ({ ...current, [field]: [] }))
+    setForm((current) => {
+      if (field === 'arrival_date' || field === 'arrival_time') {
+        const parts = updateLocalDateTimeParts(
+          { date: current.arrival_date ?? '', time: current.arrival_time ?? '' },
+          field === 'arrival_date' ? 'date' : 'time',
+          String(value),
+        )
+
+        return {
+          ...current,
+          arrival_date: parts.date,
+          arrival_time: parts.time,
+          arrival_at: parts.value,
+        }
+      }
+
+      return { ...current, [field]: value }
+    })
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: [],
+      ...(field === 'arrival_date' || field === 'arrival_time' ? { arrival_at: [] } : {}),
+    }))
+    setError('')
   }
 
   function clearDraft() {
     window.sessionStorage.removeItem(draftStorageKey)
     setForm({
       ...initialForm,
-      arrival_at: toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)),
+      arrival_at: initialArrivalAt,
+      arrival_date: initialArrivalParts.date,
+      arrival_time: initialArrivalParts.time,
     })
     setAdventureEnabled(false)
     setCreationMode('guided')
@@ -234,13 +288,37 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
-  function updateStep(index: number, field: 'title' | 'description' | 'arrival_at', value: string) {
+  function updateStep(
+    index: number,
+    field: 'title' | 'description' | 'arrival_at' | 'arrival_date' | 'arrival_time',
+    value: string,
+  ) {
     setForm((current) => {
       const steps = [...(current.steps ?? [])]
-      steps[index] = { ...steps[index], [field]: value }
+      const step = { ...steps[index], [field]: value }
+
+      if (field === 'arrival_date' || field === 'arrival_time') {
+        const parts = updateLocalDateTimeParts(
+          { date: step.arrival_date ?? '', time: step.arrival_time ?? '' },
+          field === 'arrival_date' ? 'date' : 'time',
+          value,
+        )
+        step.arrival_date = parts.date
+        step.arrival_time = parts.time
+        step.arrival_at = parts.value
+      }
+
+      steps[index] = step
       return { ...current, steps }
     })
-    setFieldErrors((current) => ({ ...current, steps: [] }))
+    setFieldErrors((current) => ({
+      ...current,
+      steps: [],
+      ...(field === 'arrival_date' || field === 'arrival_time' || field === 'arrival_at'
+        ? { [`steps.${index}.arrival_at`]: [] }
+        : {}),
+    }))
+    setError('')
   }
 
   function updateStepLocation(index: number, location: CreateDeliveryStep['location']) {
@@ -254,6 +332,7 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   function updateEndpoint(kind: 'origin' | 'destination', location: { label: string; latitude: number; longitude: number }) {
     setForm((current) => ({ ...current, [kind]: location.label, [`${kind}_location`]: location }))
     setFieldErrors((current) => ({ ...current, [kind]: [], [`${kind}_location`]: [] }))
+    setError('')
   }
 
   function updateDeliveryMode(mode: DeliveryMode) {
@@ -267,7 +346,11 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
   }
 
   function updateUnlockType(type: UnlockType) {
-    setForm((current) => ({ ...current, unlock_type: type, ...(type === 'none' ? { unlock_password: '' } : {}) }))
+    setForm((current) => ({
+      ...current,
+      unlock_type: type,
+      ...(type === 'none' ? { unlock_password: '', unlock_hint: '' } : {}),
+    }))
     setFieldErrors((current) => ({ ...current, unlock_type: [], unlock_password: [] }))
   }
 
@@ -373,17 +456,33 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
     if (adventureEnabled && !form.steps?.length) { if (creationMode === 'guided') setGuidedStep(4); setError('Adicione pelo menos uma parada para criar uma aventura.'); submissionLock.current = false; return }
     setSubmitting(true)
     try {
-      const { steps: _steps, legs: _legs, ...directForm } = form
+      const {
+        steps: _steps,
+        legs: _legs,
+        arrival_date: _arrivalDate,
+        arrival_time: _arrivalTime,
+        ...directForm
+      } = form
       const input: CreateDeliveryInput = adventureEnabled
         ? {
-            ...form,
-            steps: form.steps?.map(({ id: _id, location, ...step }) => ({
-              ...step,
-              ...(form.delivery_mode === 'real' && location ? { location } : {}),
-              title: step.title.trim(),
-              description: step.description?.trim() || undefined,
-              arrival_at: new Date(step.arrival_at ?? '').toISOString(),
-            })),
+            ...directForm,
+            steps: form.steps?.map((formStep) => {
+              const {
+                id: _id,
+                location,
+                arrival_date: _stepArrivalDate,
+                arrival_time: _stepArrivalTime,
+                ...step
+              } = formStep
+
+              return {
+                ...step,
+                ...(form.delivery_mode === 'real' && location ? { location } : {}),
+                title: step.title.trim(),
+                description: step.description?.trim() || undefined,
+                arrival_at: localDateTimeToIso(step.arrival_at ?? ''),
+              }
+            }),
           }
         : directForm
       const response = await createDelivery({
@@ -394,10 +493,10 @@ export function CreatePage({ onTrack, onHome, onPrivacy, onAccount }: CreatePage
         sender_name: form.sender_name?.trim() || undefined,
         ...(adventureEnabled
           ? {
-              arrival_at: new Date(form.arrival_at ?? '').toISOString(),
+              arrival_at: localDateTimeToIso(form.arrival_at ?? ''),
             }
           : {
-              arrival_at: new Date(form.arrival_at ?? '').toISOString(),
+              arrival_at: localDateTimeToIso(form.arrival_at ?? ''),
             }),
       })
       if (getAuthToken()) {

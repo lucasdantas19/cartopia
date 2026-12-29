@@ -38,12 +38,12 @@ class DeliveryController extends Controller
         ], 201);
     }
 
-    public function show(Request $request, string $publicId, AuthorizeDelivery $authorizeDelivery): DeliveryResource
+    public function show(Request $request, string $publicId, AuthorizeDelivery $authorizeDelivery): JsonResponse
     {
         ['delivery' => $delivery, 'role' => $role] = $authorizeDelivery->handle($request, $publicId);
         $delivery->setAttribute('access_role', $role);
 
-        return DeliveryResource::make($delivery);
+        return DeliveryResource::make($delivery)->response()->header('Cache-Control', 'no-store');
     }
 
     public function recipientShareLink(Request $request, string $publicId, AuthorizeDelivery $authorizeDelivery): JsonResponse
@@ -103,6 +103,7 @@ class DeliveryController extends Controller
         return response()->json([
             'data' => [
                 'type' => $delivery->unlock_type,
+                'hint' => $delivery->unlock_hint,
                 'solved' => $delivery->unlock_type === 'none' || $delivery->unlocked_at !== null,
                 'attempts_remaining' => $remaining,
                 ...$state,

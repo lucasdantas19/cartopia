@@ -228,6 +228,61 @@
   font: inherit;
   font-size: 0.78rem;
 }
+.location-picker-trigger-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  justify-self: stretch;
+  width: 100%;
+  min-height: 4.25rem;
+  margin-top: 0.15rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #d7c6f4;
+  border-radius: 0.8rem;
+  background: #fdfbff;
+  color: var(--brand-primary);
+  text-align: left;
+}
+.location-picker-trigger-card:hover {
+  border-color: var(--brand-primary);
+  background: #f4edff;
+}
+.location-picker-trigger-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.7rem;
+  background: #f1e8ff;
+  font-size: 1.3rem;
+}
+.location-picker-trigger-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 0.15rem;
+}
+.location-picker-trigger-copy strong {
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+.location-picker-trigger-copy small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.location-picker-trigger-action {
+  flex: none;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.location-picker-close {
+  flex: none;
+  margin-left: auto;
+}
 .location-picker-map-shell {
   position: relative;
   height: 14rem;

@@ -13,6 +13,16 @@
 .tracking-header .lead {
   margin-bottom: 0;
 }
+.tracking-letter-destination {
+  margin-top: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+.tracking-letter-destination > :is(.arrival-card, .letter-reveal-card, .delivery-challenge, .message-card) {
+  box-sizing: border-box;
+  width: min(100%, 680px);
+  margin-right: auto;
+  margin-left: auto;
+}
 .status-pill {
   display: flex;
   flex: none;

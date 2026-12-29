@@ -110,14 +110,6 @@ export function ImageAttachments({
           <h3 id="letter-photo-title">Fotos da carta <span>(opcional)</span></h3>
           <p>Até três imagens, apresentadas como lembranças Polaroid.</p>
         </div>
-        <button
-          type="button"
-          className="button secondary"
-          disabled={busy || !!selectedFile || photos.length >= maxPhotos}
-          onClick={() => input.current?.click()}
-        >
-          {busy ? 'Preparando…' : 'Adicionar foto'}
-        </button>
       </div>
       <input
         ref={input}
@@ -161,19 +153,23 @@ export function ImageAttachments({
             />
           </div>
           <p className="letter-photo-crop-hint">Arraste a foto para escolher o enquadramento.</p>
+          <label className="letter-photo-zoom-control">
+            <span>
+              <strong>Aproximar</strong>
+              <output>{zoom.toFixed(2)}×</output>
+            </span>
+            <input
+              type="range"
+              min="1"
+              max="2.5"
+              step="0.05"
+              value={zoom}
+              aria-label="Zoom do enquadramento"
+              onChange={(event) => setZoom(Number(event.target.value))}
+            />
+          </label>
           <details className="letter-photo-crop-controls">
             <summary>Controles precisos</summary>
-            <label>
-              <span>Zoom <output>{zoom.toFixed(2)}×</output></span>
-              <input
-                type="range"
-                min="1"
-                max="2.5"
-                step="0.05"
-                value={zoom}
-                onChange={(event) => setZoom(Number(event.target.value))}
-              />
-            </label>
             <label>
               <span>Horizontal <output>{Math.round(positionX)}%</output></span>
               <input
@@ -194,6 +190,17 @@ export function ImageAttachments({
                 onChange={(event) => setPositionY(Number(event.target.value))}
               />
             </label>
+            <button
+              className="button secondary letter-photo-center"
+              type="button"
+              onClick={() => {
+                setZoom(1)
+                setPositionX(50)
+                setPositionY(50)
+              }}
+            >
+              Centralizar foto
+            </button>
           </details>
           <div className="letter-photo-crop-actions">
             <button
@@ -218,6 +225,26 @@ export function ImageAttachments({
         </div>
       )}
       <div className="letter-photo-previews">
+        {!selectedFile && photos.length < maxPhotos && (
+          <button
+            type="button"
+            className="letter-photo-add"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+            aria-label="Adicionar foto à carta"
+          >
+            <span className="letter-photo-add-picture" aria-hidden="true">
+              <span className="letter-photo-add-icon">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path d="M5 10.5h5l2-3h8l2 3h5v15H5z" />
+                  <circle cx="16" cy="17.5" r="5" />
+                  <path d="M23.5 14h.01" />
+                </svg>
+              </span>
+            </span>
+            <span className="letter-photo-add-caption">{busy ? 'Preparando…' : 'Adicionar foto'}</span>
+          </button>
+        )}
         {photos.map((photo, index) => (
           <figure className="polaroid polaroid-preview" key={index}>
             <img src={photo.data} alt={photo.caption || `Prévia da foto ${index + 1}`} />

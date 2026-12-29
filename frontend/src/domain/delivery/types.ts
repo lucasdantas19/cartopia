@@ -37,6 +37,8 @@ export interface CreateDeliveryStep {
   title: string
   description?: string
   arrival_at?: string
+  arrival_date?: string
+  arrival_time?: string
   duration_minutes?: number
   location?: { label: string; latitude?: number; longitude?: number }
 }
@@ -47,6 +49,8 @@ export interface Delivery {
   recipient_name: string
   delivery_mode?: DeliveryMode
   unlock_type?: UnlockType
+  unlock_hint?: string | null
+  unlock_answer?: string | null
   unlock_locked?: boolean
   recipient_email?: string
   origin: string
@@ -80,12 +84,15 @@ export interface CreateDeliveryInput {
   delivery_mode: DeliveryMode
   unlock_type: UnlockType
   unlock_password?: string
+  unlock_hint?: string
   origin: string
   origin_location: DeliveryLocationValue | null
   destination: string
   destination_location: DeliveryLocationValue | null
   destination_source: DestinationSource
   arrival_at?: string
+  arrival_date?: string
+  arrival_time?: string
   duration_minutes?: number
   final_duration_minutes?: number
   legs?: CreateDeliveryLeg[]

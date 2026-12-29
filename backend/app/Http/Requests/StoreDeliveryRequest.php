@@ -26,6 +26,7 @@ class StoreDeliveryRequest extends FormRequest
             'delivery_mode' => ['sometimes', 'string', Rule::in(['real', 'playful'])],
             'unlock_type' => ['sometimes', 'string', Rule::in(['none', 'password', 'hangman'])],
             'unlock_password' => ['nullable', 'string', 'min:1', 'max:120', 'required_if:unlock_type,password', 'required_if:unlock_type,hangman'],
+            'unlock_hint' => ['nullable', 'string', 'max:160'],
             'destination_source' => ['sometimes', 'string', Rule::in(['specific', 'recipient_default', 'contact_preference'])],
             'origin' => ['required', 'string', 'max:160'],
             'origin_location' => ['sometimes', 'nullable', 'array'],

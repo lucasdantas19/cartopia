@@ -29,11 +29,13 @@ class CreateDelivery
         $routeVisibility = $attributes['route_visibility'] ?? 'full';
         $unlockType = $attributes['unlock_type'] ?? 'none';
         $unlockPassword = $attributes['unlock_password'] ?? null;
+        $unlockHint = trim((string) ($attributes['unlock_hint'] ?? ''));
         unset($attributes['arrival_at']);
         unset($attributes['duration_minutes']);
         unset($attributes['final_duration_minutes']);
         unset($attributes['route_visibility']);
         unset($attributes['unlock_password']);
+        unset($attributes['unlock_hint']);
 
         if (isset($attributes['origin_location'])) {
             $attributes['origin'] = $attributes['origin_location']['label'];
@@ -108,8 +110,13 @@ class CreateDelivery
             'arrives_at' => $arrivesAt,
             'final_duration_minutes' => $finalDurationMinutes,
             'unlock_type' => $unlockType,
+            'unlock_hint' => $unlockType === 'none' || $unlockHint === '' ? null : $unlockHint,
             'unlock_answer_hash' => $unlockType === 'password' ? Hash::make($unlockPassword) : null,
-            'unlock_answer_encrypted' => $unlockType === 'hangman' ? Crypt::encryptString($this->normalizeHangmanAnswer((string) $unlockPassword)) : null,
+            'unlock_answer_encrypted' => match ($unlockType) {
+                'password' => Crypt::encryptString((string) $unlockPassword),
+                'hangman' => Crypt::encryptString($this->normalizeHangmanAnswer((string) $unlockPassword)),
+                default => null,
+            },
             'unlock_state' => $unlockType === 'hangman' ? ['guessed_letters' => []] : null,
             'unlock_attempts' => 0,
             'unlocked_at' => $unlockType === 'none' ? $startsAt : null,

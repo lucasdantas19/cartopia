@@ -255,7 +255,7 @@ export function openDeliveryMessage(publicId: string, token: string) {
 }
 
 export function fetchDeliveryChallenge(publicId: string, token: string) {
-  return request<{ data: { type: 'none' | 'password' | 'hangman'; solved: boolean; attempts_remaining: number; pattern?: string; guessed_letters?: string[]; wrong_letters?: string[] } }>(`/deliveries/${encodeURIComponent(publicId)}/challenge`, {
+  return request<{ data: { type: 'none' | 'password' | 'hangman'; solved: boolean; attempts_remaining: number; hint?: string | null; pattern?: string; guessed_letters?: string[]; wrong_letters?: string[] } }>(`/deliveries/${encodeURIComponent(publicId)}/challenge`, {
     headers: { Authorization: `Bearer ${token}` },
   })
 }

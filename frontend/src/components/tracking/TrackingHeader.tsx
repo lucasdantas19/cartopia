@@ -11,7 +11,11 @@ export function TrackingHeader({ recipientName, senderName, accessRole, statusCl
     <section className="tracking-header">
       <div>
         <p className="tracking-kicker">Acompanhando como {accessRole === 'sender' ? 'remetente' : 'destinatário'}</p>
-        <h1>{recipientName}</h1>
+        <h1>
+          {accessRole === 'sender'
+            ? `Carta enviada para ${recipientName}`
+            : recipientName}
+        </h1>
         <p className="lead">
           {accessRole === 'sender'
             ? 'Veja o caminho da carta e saiba quando ela for aberta.'

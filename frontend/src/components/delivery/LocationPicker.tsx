@@ -18,6 +18,8 @@ interface LocationPickerProps {
   openByDefault?: boolean
   clearLabel?: string
   confirmSelection?: boolean
+  triggerVariant?: 'default' | 'card'
+  showCloseButton?: boolean
 }
 
 interface MapboxFeature {
@@ -31,6 +33,7 @@ interface MapboxFeature {
 export function LocationPicker({
   center, location, onChange, onClear, openByDefault = false,
   clearLabel = 'remover localização', confirmSelection = false,
+  triggerVariant = 'default', showCloseButton = false,
 }: LocationPickerProps) {
   const searchId = useId()
   const [open, setOpen] = useState(openByDefault)
@@ -226,14 +229,35 @@ export function LocationPicker({
     return (
       <button
         type="button"
-        className="location-picker-trigger"
+        className={`location-picker-trigger${triggerVariant === 'card' ? ' location-picker-trigger-card' : ''}`}
         onClick={() => {
           setMapError(false)
           setMapReady(false)
           setOpen(true)
         }}
       >
-        ＋ escolher localização no mapa
+        {triggerVariant === 'card' ? (
+          <>
+            <span className="location-picker-trigger-icon" aria-hidden="true">⌖</span>
+            <span className="location-picker-trigger-copy">
+              <strong>
+                {location?.latitude !== undefined && location.longitude !== undefined
+                  ? 'Localização escolhida'
+                  : 'Escolher localização no mapa'}
+              </strong>
+              <small>
+                {location?.latitude !== undefined && location.longitude !== undefined
+                  ? location.label || 'Ponto marcado no mapa'
+                  : 'Pesquise um endereço ou marque um ponto'}
+              </small>
+            </span>
+            <span className="location-picker-trigger-action" aria-hidden="true">
+              {location?.latitude !== undefined && location.longitude !== undefined ? 'Alterar' : '›'}
+            </span>
+          </>
+        ) : (
+          <>＋ escolher localização no mapa</>
+        )}
       </button>
     )
   }
@@ -332,6 +356,15 @@ export function LocationPicker({
             }}
           >
             {clearLabel}
+          </button>
+        )}
+        {showCloseButton && (
+          <button
+            type="button"
+            className="text-button location-picker-close"
+            onClick={() => setOpen(false)}
+          >
+            Concluir escolha
           </button>
         )}
       </div>

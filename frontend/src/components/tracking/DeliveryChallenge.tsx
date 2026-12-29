@@ -7,12 +7,13 @@ interface DeliveryChallengeProps {
   submitting: boolean
   onSubmit: (answer: string) => void
   type: 'password' | 'hangman'
+  hint?: string | null
   pattern?: string
   guessedLetters?: string[]
   wrongLetters?: string[]
 }
 
-export function DeliveryChallenge({ attemptsRemaining, error, submitting, onSubmit, type, pattern, guessedLetters = [], wrongLetters = [] }: DeliveryChallengeProps) {
+export function DeliveryChallenge({ attemptsRemaining, error, submitting, onSubmit, type, hint, pattern, guessedLetters = [], wrongLetters = [] }: DeliveryChallengeProps) {
   const [answer, setAnswer] = useState('')
 
   return (
@@ -20,6 +21,7 @@ export function DeliveryChallenge({ attemptsRemaining, error, submitting, onSubm
       <p className="eyebrow">Desafio da carta</p>
       <h2 id="delivery-challenge-title">{type === 'hangman' ? 'Descubra a palavra' : 'Qual é a senha?'}</h2>
       <p>{type === 'hangman' ? 'Escolha uma letra por vez para revelar a palavra secreta.' : 'Peça ao remetente a senha para abrir esta mensagem.'}</p>
+      {hint ? <p className="delivery-challenge-hint"><strong>Dica:</strong> {hint}</p> : null}
       {type === 'hangman' && pattern ? <strong className="hangman-pattern" aria-label="Palavra parcialmente revelada">{pattern}</strong> : null}
       {type === 'hangman' ? <HangmanLock wrongCount={wrongLetters.length} /> : null}
       {type === 'hangman' && guessedLetters.length > 0 ? <div className="hangman-attempts" aria-label="Letras tentadas"><small>Letras tentadas</small><div>{guessedLetters.map((letter) => <span className={wrongLetters.includes(letter) ? 'wrong' : 'correct'} key={letter}>{letter}</span>)}</div></div> : null}

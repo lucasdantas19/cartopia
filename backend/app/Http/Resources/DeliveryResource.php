@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Crypt;
 
 class DeliveryResource extends JsonResource
 {
@@ -63,6 +64,12 @@ class DeliveryResource extends JsonResource
             'recipient_name' => $this->recipient_name,
             'delivery_mode' => $this->delivery_mode ?? 'real',
             'unlock_type' => $this->unlock_type ?? 'none',
+            ...(($this->access_role ?? null) === 'sender' ? [
+                'unlock_hint' => $this->unlock_hint,
+                'unlock_answer' => $this->unlock_type !== 'none' && $this->unlock_answer_encrypted
+                    ? Crypt::decryptString($this->unlock_answer_encrypted)
+                    : null,
+            ] : []),
             'unlock_locked' => ($this->access_role ?? null) === 'sender'
                 && ($this->unlock_type ?? 'none') !== 'none'
                 && $this->opened_at === null

@@ -52,17 +52,19 @@ export function JourneyPreview({ origin, destination, steps, finalDurationMinute
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
   const markersRef = useRef<Marker[]>([])
+  const pointsRef = useRef<PreviewPoint[]>([])
   const points = useMemo<PreviewPoint[]>(() => [
     { label: origin.label, coordinates: [origin.longitude, origin.latitude] as Coordinates, kind: 'origin' },
     ...steps.map(customPoint).filter((point): point is PreviewPoint => Boolean(point)),
     { label: destination.label, coordinates: [destination.longitude, destination.latitude] as Coordinates, kind: 'destination' },
   ], [origin, destination, steps])
+  pointsRef.current = points
 
   useEffect(() => {
     if (!containerRef.current) return
     const map = new Map({ container: containerRef.current, style: mapStyle, center: [origin.longitude, origin.latitude], zoom: 2, attributionControl: { compact: true } })
     mapRef.current = map
-    map.once('load', () => drawPreview(map, [{ label: origin.label, coordinates: [origin.longitude, origin.latitude], kind: 'origin' }, { label: destination.label, coordinates: [destination.longitude, destination.latitude], kind: 'destination' }], markersRef))
+    map.once('load', () => drawPreview(map, pointsRef.current, markersRef))
     return () => {
       markersRef.current.forEach((marker) => marker.remove())
       markersRef.current = []
@@ -82,7 +84,13 @@ export function JourneyPreview({ origin, destination, steps, finalDurationMinute
     <div className="journey-preview-heading"><div><h3>Prévia da sua aventura</h3><p>Veja a ordem dos momentos antes de selar a entrega.</p></div><strong>{totalDuration} min</strong></div>
     <div className="journey-preview-timeline"><div className="journey-preview-event origin"><span className="journey-preview-dot" /><div><small>Partida</small><strong>{origin.label}</strong></div></div>{steps.map((step, index) => <div className="journey-preview-event" key={index}><span className="journey-preview-dot" /><div><small>{stepDurationMinutes(step, index, steps)} min desde o ponto anterior</small><strong>{step.title || `Parada ${index + 1}`}</strong>{step.location?.label && <em>{step.location.label}</em>}</div></div>)}<div className="journey-preview-event destination"><span className="journey-preview-dot" /><div><small>{finalDurationMinutes || 0} min desde a última parada</small><strong>{destination.label}</strong></div></div></div>
     <div ref={containerRef} className="journey-preview-map" aria-label="Mapa da prévia da aventura" />
-    {points.length < 2 && <p className="journey-preview-note">Adicione uma localização para visualizar o percurso no mapa.</p>}
+    {steps.some((step) =>
+      step.location?.latitude === undefined || step.location.longitude === undefined
+    ) && (
+      <p className="journey-preview-note">
+        Escolha um local no mapa em cada parada para exibi-la no percurso.
+      </p>
+    )}
   </section>
 }
 

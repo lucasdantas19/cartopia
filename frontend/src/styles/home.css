@@ -428,6 +428,26 @@
 .delivery-challenge p:not(.eyebrow):not(.field-error) {
   color: var(--muted);
 }
+.delivery-challenge .delivery-challenge-hint {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--coral);
+  border-radius: 0 0.7rem 0.7rem 0;
+  background: rgba(240, 236, 250, 0.6);
+  color: var(--ink);
+}
+.sender-challenge-details {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--coral);
+  border-radius: 0 0.7rem 0.7rem 0;
+  background: rgba(240, 236, 250, 0.6);
+  text-align: left;
+}
+.sender-challenge-details p {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
 .delivery-challenge form {
   display: flex;
   align-items: end;

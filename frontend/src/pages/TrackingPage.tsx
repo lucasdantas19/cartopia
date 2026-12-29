@@ -51,7 +51,7 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
   const [message, setMessage] = useState<string | null>(null)
   const [messagePhotos, setMessagePhotos] = useState<{ data: string; caption: string }[]>([])
   const [messageError, setMessageError] = useState('')
-  const [challenge, setChallenge] = useState<{ type: 'none' | 'password' | 'hangman'; solved: boolean; attemptsRemaining: number; pattern?: string; guessedLetters?: string[]; wrongLetters?: string[] } | null>(null)
+  const [challenge, setChallenge] = useState<{ type: 'none' | 'password' | 'hangman'; solved: boolean; attemptsRemaining: number; hint?: string | null; pattern?: string; guessedLetters?: string[]; wrongLetters?: string[] } | null>(null)
   const [challengeError, setChallengeError] = useState('')
   const [challengeSubmitting, setChallengeSubmitting] = useState(false)
   const [resettingChallenge, setResettingChallenge] = useState(false)
@@ -140,7 +140,7 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
       if (caught instanceof ApiError && caught.code === 'DELIVERY_CHALLENGE_REQUIRED') {
         try {
           const challengeResponse = await fetchDeliveryChallenge(publicId, auth.token)
-          setChallenge({ type: challengeResponse.data.type, solved: challengeResponse.data.solved, attemptsRemaining: challengeResponse.data.attempts_remaining, pattern: challengeResponse.data.pattern, guessedLetters: challengeResponse.data.guessed_letters, wrongLetters: challengeResponse.data.wrong_letters })
+          setChallenge({ type: challengeResponse.data.type, solved: challengeResponse.data.solved, attemptsRemaining: challengeResponse.data.attempts_remaining, hint: challengeResponse.data.hint, pattern: challengeResponse.data.pattern, guessedLetters: challengeResponse.data.guessed_letters, wrongLetters: challengeResponse.data.wrong_letters })
         } catch {
           setChallengeError('Não foi possível carregar o desafio desta carta.')
         }
@@ -200,6 +200,36 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
   const destinationLabel = delivery.destination_revealed === false && delivery.access_role === 'recipient'
     ? 'Destino surpresa'
     : locationLabel(delivery.destination, delivery.destination_location)
+  const recipientLetter = challenge && !challenge.solved ? (
+    <DeliveryChallenge
+      type={challenge.type === 'hangman' ? 'hangman' : 'password'}
+      hint={challenge.hint}
+      pattern={challenge.pattern}
+      guessedLetters={challenge.guessedLetters}
+      wrongLetters={challenge.wrongLetters}
+      attemptsRemaining={challenge.attemptsRemaining}
+      error={challengeError}
+      submitting={challengeSubmitting}
+      onSubmit={(answer) => { void solveChallenge(answer) }}
+    />
+  ) : (
+    <LetterReveal
+      key={message ?? 'closed'}
+      courier={delivery.courier}
+      accessRole={delivery.access_role}
+      canOpen={canOpen}
+      opening={opening}
+      message={message}
+      photos={messagePhotos}
+      recipientName={delivery.recipient_name}
+      senderName={delivery.sender_name}
+      destination={delivery.destination}
+      deliveredAt={delivery.arrives_at}
+      error={messageError}
+      onOpen={() => { void revealMessage() }}
+      onCreate={onCreate}
+    />
+  )
 
   if (delivery.access_role === 'recipient' && new URLSearchParams(window.location.search).get('carta') === '1' && message !== null) {
     return (
@@ -227,55 +257,62 @@ export function TrackingPage({ publicId, onHome, onPrivacy, onCreate }: Tracking
     )
   }
 
-  return <Shell eyebrow="Acompanhamento da aventura" onHome={onHome} onPrivacy={onPrivacy}>
+  return <Shell eyebrow={null} onHome={onHome} onPrivacy={onPrivacy}>
     <TrackingHeader recipientName={delivery.recipient_name} senderName={delivery.sender_name} accessRole={auth.role} statusClass={visualStatus.toLowerCase()} statusLabel={statusLabel(visualStatus)} />
     {delivery.delivery_mode === 'playful' ? (
       <PlayfulJourney originLabel={delivery.origin} destinationLabel={destinationLabel} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
     ) : (
       <JourneyProgress originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={destinationLabel} progress={visualProgress} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} now={now} />
     )}
+    {canOpen && delivery.access_role === 'recipient' ? (
+      <div className="tracking-letter-destination">
+        {recipientLetter}
+      </div>
+    ) : null}
+    {originMapLocation && mapDestination ? (
+      <DeliveryMap
+        origin={originMapLocation}
+        destination={mapDestination}
+        stops={delivery.steps.flatMap((step, index) => step.location?.latitude !== undefined && step.location.longitude !== undefined
+          ? [{
+              code: `step-${index}`,
+              label: step.location.label,
+              description: step.description ?? '',
+              coordinates: [step.location.longitude, step.location.latitude] as [number, number],
+              arrivesAt: step.arrives_at,
+            }]
+          : [])}
+        routeLegs={delivery.route_legs}
+        hiddenStepsCount={delivery.hidden_steps_count}
+        destinationRevealed={delivery.destination_revealed !== false}
+        nextStepArrivesAt={delivery.next_step_arrives_at}
+        courier={delivery.courier}
+        startsAt={delivery.starts_at}
+        arrivesAt={delivery.arrives_at}
+      />
+    ) : null}
     <p className={`tracking-sync-status ${visibleRealtimeStatus === 'unavailable' ? 'unavailable' : ''}`} role="status">
       {lastUpdatedAt ? `Atualizado às ${formatUpdatedAt(lastUpdatedAt)}. ` : ''}{syncMessage}
     </p>
     <JourneyPassport publicId={delivery.public_id} originLabel={locationLabel(delivery.origin, delivery.origin_location)} destinationLabel={destinationLabel} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} status={visualStatus} steps={delivery.steps} finalDurationMinutes={delivery.final_duration_minutes} hiddenStepsCount={delivery.hidden_steps_count} destinationRevealed={delivery.destination_revealed !== false} nextStepArrivesAt={delivery.next_step_arrives_at} now={now} />
     {visibleRealtimeStatus === 'received' && <p className="realtime-indicator" role="status">Sinal em tempo real recebido.</p>}
-    {originMapLocation && mapDestination && <DeliveryMap origin={originMapLocation} destination={mapDestination} stops={delivery.steps.flatMap((step, index) => step.location?.latitude !== undefined && step.location.longitude !== undefined ? [{ code: `step-${index}`, label: step.location.label, description: step.description ?? '', coordinates: [step.location.longitude, step.location.latitude] as [number, number], arrivesAt: step.arrives_at }] : [])} routeLegs={delivery.route_legs} hiddenStepsCount={delivery.hidden_steps_count} destinationRevealed={delivery.destination_revealed !== false} nextStepArrivesAt={delivery.next_step_arrives_at} courier={delivery.courier} startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} />}
     <DeliveryDetails startsAt={delivery.starts_at} arrivesAt={delivery.arrives_at} />
-    {delivery.access_role === 'sender' ? (
-      <SenderOpeningStatus
-        openedAt={delivery.opened_at}
-        challengeLocked={delivery.unlock_locked}
-        resettingChallenge={resettingChallenge}
-        onResetChallenge={() => { void resetChallenge() }}
-      />
-    ) : challenge && !challenge.solved ? (
-      <DeliveryChallenge
-        type={challenge.type === 'hangman' ? 'hangman' : 'password'}
-        pattern={challenge.pattern}
-        guessedLetters={challenge.guessedLetters}
-        wrongLetters={challenge.wrongLetters}
-        attemptsRemaining={challenge.attemptsRemaining}
-        error={challengeError}
-        submitting={challengeSubmitting}
-        onSubmit={(answer) => { void solveChallenge(answer) }}
-      />
-    ) : (
-      <LetterReveal
-        key={message ?? 'closed'}
-        courier={delivery.courier}
-        accessRole={delivery.access_role}
-        canOpen={canOpen}
-        opening={opening}
-        message={message}
-        photos={messagePhotos}
-        recipientName={delivery.recipient_name}
-        senderName={delivery.sender_name}
-        destination={delivery.destination}
-        deliveredAt={delivery.arrives_at}
-        error={messageError}
-        onOpen={() => { void revealMessage() }}
-        onCreate={onCreate}
-      />
-    )}
+    <div
+      id={delivery.access_role === 'recipient' ? 'recipient-letter' : undefined}
+      className="tracking-letter-destination"
+      tabIndex={-1}
+    >
+      {delivery.access_role === 'sender' ? (
+        <SenderOpeningStatus
+          openedAt={delivery.opened_at}
+          unlockType={delivery.unlock_type}
+          unlockAnswer={delivery.unlock_answer}
+          unlockHint={delivery.unlock_hint}
+          challengeLocked={delivery.unlock_locked}
+          resettingChallenge={resettingChallenge}
+          onResetChallenge={() => { void resetChallenge() }}
+        />
+    ) : !canOpen ? recipientLetter : null}
+    </div>
   </Shell>
 }

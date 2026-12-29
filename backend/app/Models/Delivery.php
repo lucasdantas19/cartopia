@@ -19,6 +19,7 @@ class Delivery extends Model
         'recipient_user_id',
         'delivery_mode',
         'unlock_type',
+        'unlock_hint',
         'unlock_answer_hash',
         'unlock_answer_encrypted',
         'unlock_state',

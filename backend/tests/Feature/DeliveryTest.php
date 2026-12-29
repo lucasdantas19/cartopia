@@ -308,11 +308,23 @@ it('protects the message with a sender-defined password', function () {
     $response = $this->postJson('/api/deliveries', deliveryPayload([
         'unlock_type' => 'password',
         'unlock_password' => 'abracadabra',
+        'unlock_hint' => 'Uma palavra mágica',
         'duration_minutes' => 1,
     ]))->assertCreated();
 
+    $response->assertJsonMissingPath('data.unlock_hint');
+
     $publicId = $response->json('data.public_id');
     $token = $response->json('recipient_access_token');
+    $senderToken = $response->json('sender_access_token');
+
+    $this->withHeader('Authorization', 'Bearer '.$senderToken)
+        ->getJson('/api/deliveries/'.$publicId)
+        ->assertOk()
+        ->assertJsonPath('data.access_role', 'sender')
+        ->assertJsonPath('data.unlock_answer', 'abracadabra')
+        ->assertJsonPath('data.unlock_hint', 'Uma palavra mágica');
+
     CarbonImmutable::setTestNow(CarbonImmutable::now('UTC')->addMinutes(2));
 
     $this->withHeader('Authorization', 'Bearer '.$token)
@@ -320,6 +332,7 @@ it('protects the message with a sender-defined password', function () {
         ->assertOk()
         ->assertJsonPath('data.type', 'password')
         ->assertJsonPath('data.solved', false)
+        ->assertJsonPath('data.hint', 'Uma palavra mágica')
         ->assertJsonPath('data.attempts_remaining', 6);
 
     $this->withHeader('Authorization', 'Bearer '.$token)
