@@ -425,18 +425,22 @@
 }
 .delivery-challenge form {
   display: flex;
-  align-items: end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.7rem;
   margin-top: 1rem;
 }
 .delivery-challenge form label {
   display: block;
-  flex: 1;
+  width: 100%;
 }
 .delivery-challenge input {
   display: block;
   width: 100%;
   margin-top: 0.35rem;
+}
+.delivery-challenge form .button {
+  width: 100%;
 }
 .delivery-challenge small {
   display: block;
@@ -447,8 +451,10 @@
   display: block;
   margin: 1rem 0;
   color: var(--coral);
-  font: 700 1.5rem var(--mono);
-  letter-spacing: 0.12em;
+  font: 700 clamp(1rem, 5vw, 1.5rem) var(--mono);
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
 }
 .hangman-lock {
   width: 6.5rem;

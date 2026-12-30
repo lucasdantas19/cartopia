@@ -13,10 +13,11 @@ const destinations = {
 interface NavigationProps {
   section: AccountSection
   onNavigate: (path: string) => void
+  onCreate: () => void
   ready: number
 }
 
-export function AccountNavigation({ section, onNavigate, ready }: NavigationProps) {
+export function AccountNavigation({ section, onNavigate, onCreate, ready }: NavigationProps) {
   const menu = useRef<HTMLDivElement>(null)
   const extra = accountSections.filter(({ id }) => id === 'tracked' || id === 'profile')
 
@@ -47,6 +48,14 @@ export function AccountNavigation({ section, onNavigate, ready }: NavigationProp
     <nav className="account-navigation" aria-label="Navegação da conta">
       {accountSections.filter((item) => !extra.includes(item)).map(link)}
       <div className="account-desktop-links">{extra.map(link)}</div>
+      {section !== 'overview' && (
+        <button className="account-create-link" type="button" onClick={onCreate}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Criar
+        </button>
+      )}
       <button
         type="button"
         popoverTarget="account-more"

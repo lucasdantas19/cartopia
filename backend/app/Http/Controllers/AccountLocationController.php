@@ -10,7 +10,16 @@ class AccountLocationController extends AccountController
 {
     public function index(Request $request): JsonResponse
     {
-        $locations = $request->user()->savedLocations()->latest()->paginate($this->pageSize($request));
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120']]);
+        $query = $request->user()->savedLocations();
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.mb_strtolower($search).'%';
+            $query->where(fn ($locationQuery) => $locationQuery
+                ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(label) LIKE ?', [$like]));
+        }
+        $locations = $query->latest()->paginate($this->pageSize($request));
 
         return response()->json(['data' => $locations->getCollection(), 'meta' => $this->paginationMeta($locations)]);
     }

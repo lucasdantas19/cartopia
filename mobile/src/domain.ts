@@ -69,6 +69,7 @@ export type AccountDelivery = {
   sent_at?: string | null
   arrives_at: string | null
   opened_at?: string | null
+  unlock_type?: UnlockType
   delivery_confirmation_viewed_at?: string | null
 }
 

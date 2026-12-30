@@ -11,10 +11,20 @@ class AccountPreferenceController extends AccountController
 {
     public function index(Request $request): JsonResponse
     {
-        $preferences = $request->user()->deliveryPreferences()
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120']]);
+        $query = $request->user()->deliveryPreferences()
             ->with(['senderUser:id,name,email', 'savedLocation:id,name,label'])
-            ->latest()
-            ->paginate($this->pageSize($request));
+            ->latest();
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.mb_strtolower($search).'%';
+            $query->where(fn ($preferenceQuery) => $preferenceQuery
+                ->whereHas('senderUser', fn ($senderQuery) => $senderQuery->whereRaw('LOWER(name) LIKE ?', [$like]))
+                ->orWhereHas('savedLocation', fn ($locationQuery) => $locationQuery
+                    ->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(label) LIKE ?', [$like])));
+        }
+        $preferences = $query->paginate($this->pageSize($request));
 
         return response()->json(['data' => $preferences->getCollection()->map(fn (DeliveryPreference $preference): array => [
             'id' => $preference->id,

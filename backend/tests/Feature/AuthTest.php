@@ -98,6 +98,7 @@ it('shows deliveries addressed to the account in its received messages', functio
     $created = $this->withToken($senderToken)->postJson('/api/deliveries', deliveryPayload([
         'recipient_email' => 'RECIPIENT@example.com',
         'recipient_name' => $recipient->name,
+        'unlock_type' => 'hangman',
     ]))->assertCreated();
     Delivery::where('public_id', $created->json('data.public_id'))->update([
         'starts_at' => CarbonImmutable::now()->subHour(),
@@ -107,7 +108,8 @@ it('shows deliveries addressed to the account in its received messages', functio
     $this->withToken($recipientToken)->getJson('/api/account/incoming-deliveries')
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.public_id', $created->json('data.public_id'));
+        ->assertJsonPath('data.0.public_id', $created->json('data.public_id'))
+        ->assertJsonPath('data.0.unlock_type', 'hangman');
     $this->withToken($recipientToken)->getJson('/api/account/incoming-deliveries/'.$created->json('data.public_id').'/token')
         ->assertOk()
         ->assertJsonPath('data.role', 'recipient');
@@ -425,6 +427,10 @@ it('updates saved agenda items and searches recipients', function () {
         'name' => 'Ana Souza', 'email' => 'ana@example.com', 'nickname' => 'Aninha querida',
     ])->assertOk()->assertJsonPath('data.nickname', 'Aninha querida');
 
+    $this->withToken($token)->getJson('/api/account/locations?search=atual')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.name', 'Casa nova');
     $this->withToken($token)->getJson('/api/account/recipients?search=querida')
         ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $recipient['id']);
 });

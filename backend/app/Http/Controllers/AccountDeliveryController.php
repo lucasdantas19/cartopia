@@ -81,7 +81,12 @@ class AccountDeliveryController extends AccountController
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
-            $query->whereRaw('LOWER(recipient_name) LIKE ?', ['%'.mb_strtolower($search).'%']);
+            $like = '%'.mb_strtolower($search).'%';
+            $query->where(function ($deliveryQuery) use ($like): void {
+                $deliveryQuery->whereRaw('LOWER(recipient_name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(origin) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(destination) LIKE ?', [$like]);
+            });
         }
 
         if (($filters['status'] ?? null) === 'delivered') {
@@ -135,7 +140,12 @@ class AccountDeliveryController extends AccountController
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
-            $query->whereRaw('LOWER(sender_name) LIKE ?', ['%'.mb_strtolower($search).'%']);
+            $like = '%'.mb_strtolower($search).'%';
+            $query->where(function ($deliveryQuery) use ($like): void {
+                $deliveryQuery->whereRaw('LOWER(sender_name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(origin) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(destination) LIKE ?', [$like]);
+            });
         }
 
         if (! empty($filters['received_from'])) {
@@ -160,6 +170,7 @@ class AccountDeliveryController extends AccountController
             'progress' => $delivery->progress(),
             'arrives_at' => $delivery->arrives_at?->toISOString(),
             'opened_at' => $delivery->opened_at?->toISOString(),
+            'unlock_type' => $delivery->unlock_type ?? 'none',
             'delivery_confirmation_viewed_at' => $delivery->delivery_confirmation_viewed_at?->toISOString(),
         ]), 'meta' => $this->paginationMeta($deliveries)]);
     }

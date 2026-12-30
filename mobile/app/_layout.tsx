@@ -52,6 +52,7 @@ export default function RootLayout() {
     <SessionProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="unlock/[publicId]" options={{ presentation: 'modal' }} />
       </Stack>
     </SessionProvider>
   )

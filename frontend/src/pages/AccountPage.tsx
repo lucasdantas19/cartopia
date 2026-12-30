@@ -5,7 +5,7 @@ import { VerifyEmail } from '../components/account/VerifyEmail'
 import { accountSections, type AccountSection } from '../utils/accountNavigation'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, clearDefaultLocation, deleteDeliveryPreference, deleteLocation, deleteRecipient, deleteTrackedDelivery, fetchAccount, fetchActiveMapDeliveries, fetchAllSavedLocations, fetchIncomingDeliveryToken, fetchRecipientDeliveries, fetchSentDeliveryToken, fetchTrackedDeliveryToken, getAuthToken, logout, openDeliveryMessage, saveDeliveryPreference, saveLocation, saveRecipient, saveTrackedDelivery, setAuthToken, setDefaultLocation, updateDeliverySettings, updateLocation, updateRecipient } from '../services/api'
+import { ApiError, clearDefaultLocation, deleteDeliveryPreference, deleteLocation, deleteRecipient, deleteTrackedDelivery, fetchAccount, fetchActiveMapDeliveries, fetchAllSavedLocations, fetchDeliveryChallenge, fetchIncomingDeliveryToken, fetchRecipientDeliveries, fetchSentDeliveryToken, fetchTrackedDeliveryToken, getAuthToken, logout, openDeliveryMessage, saveDeliveryPreference, saveLocation, saveRecipient, saveTrackedDelivery, setAuthToken, setDefaultLocation, submitDeliveryChallenge, updateDeliverySettings, updateLocation, updateRecipient, type AccountListFilters } from '../services/api'
 import type { AccountDelivery, AccountListKey, AccountPages, ActiveMapDelivery, AuthUser, DeliveryPreference, DeliverySettings, IncomingDelivery, PaginationMeta, SavedLocation, SavedRecipient, TrackedDelivery } from '../domain/account/types'
 import { Shell } from '../components/layout/Shell'
 import { LocationPicker } from '../components/delivery/LocationPicker'
@@ -13,9 +13,9 @@ import { parseDeliveryLink } from '../services/accessToken'
 import { ActiveDeliveriesMap } from '../components/account/ActiveDeliveriesMap'
 import { AccountShortcutIllustration } from '../components/account/AccountShortcutIllustration'
 import { activeMapColors, activeMapRoute } from '../components/account/activeMapRoutes'
-import { filterSavedRecipients } from '../utils/recipientDeliveries'
 import { prioritizeUpcomingDeliveries } from '../utils/accountJourneys'
 import { formatRemaining, progressRatioFromInstants } from '../utils/dateTime'
+import { DeliveryChallenge } from '../components/tracking/DeliveryChallenge'
 
 interface AccountPageProps {
   section: AccountSection
@@ -185,10 +185,36 @@ function AccountPagination({ page, total, onPageChange, label }: AccountPaginati
   )
 }
 
+interface AccountSearchFieldProps {
+  id: string
+  label: string
+  value: string
+  placeholder: string
+  onChange: (value: string) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+}
+
+function AccountSearchField({ id, label, value, placeholder, onChange, onSubmit }: AccountSearchFieldProps) {
+  return (
+    <form className="agenda-search account-list-search" onSubmit={onSubmit}>
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+      />
+      <button className="button secondary" type="submit">Filtrar</button>
+    </form>
+  )
+}
+
 export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, onLogout, onTrack }: AccountPageProps) {
   const [account, setAccount] = useState<{ user: AuthUser; deliveries: AccountDelivery[]; locations: SavedLocation[]; recipients: SavedRecipient[]; trackedDeliveries: TrackedDelivery[]; incomingDeliveries: IncomingDelivery[]; deliverySettings: DeliverySettings; deliveryPreferences: DeliveryPreference[]; pagination: Record<AccountListKey, PaginationMeta> } | null>(null)
   const letterTrigger = useRef<HTMLElement | null>(null)
   const letterRef = useRef<HTMLDialogElement>(null)
+  const challengeRef = useRef<HTMLDialogElement>(null)
   const confirmationRef = useRef<HTMLDialogElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [busy, setBusy] = useState(false)
@@ -203,8 +229,10 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
   const [savingTracked, setSavingTracked] = useState(false)
   const [location, setLocation] = useState({ name: '', label: '', latitude: '', longitude: '' })
   const [profileLocations, setProfileLocations] = useState<SavedLocation[]>([])
+  const [profileLocationEditorOpen, setProfileLocationEditorOpen] = useState(false)
   const [recipient, setRecipient] = useState({ name: '', email: '', nickname: '' })
   const [recipientSearch, setRecipientSearch] = useState('')
+  const [listFilters, setListFilters] = useState<AccountListFilters>({})
   const [editingLocation, setEditingLocation] = useState<SavedLocation | null>(null)
   const [editingRecipient, setEditingRecipient] = useState<SavedRecipient | null>(null)
   const [preference, setPreference] = useState({ senderEmail: '', locationId: '' })
@@ -213,8 +241,24 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
   const [selectedRecipientPagination, setSelectedRecipientPagination] = useState<PaginationMeta | null>(null)
   const [selectedRecipientLoading, setSelectedRecipientLoading] = useState(false)
   const [selectedRecipientPage, setSelectedRecipientPage] = useState(1)
+  const [selectedRecipientFilters, setSelectedRecipientFilters] = useState<{
+    search: string
+    status: 'all' | 'journey' | 'delivered'
+  }>({ search: '', status: 'all' })
   const [listPages, setListPages] = useState<AccountPages>({})
   const [letterModal, setLetterModal] = useState<{ sender: string | null; message: string } | null>(null)
+  const [challengeModal, setChallengeModal] = useState<{
+    publicId: string
+    token: string
+    sender: string | null
+    type: 'password' | 'hangman'
+    attemptsRemaining: number
+    pattern?: string
+    guessedLetters?: string[]
+    wrongLetters?: string[]
+  } | null>(null)
+  const [challengeError, setChallengeError] = useState('')
+  const [challengeSubmitting, setChallengeSubmitting] = useState(false)
   const [letterLoading, setLetterLoading] = useState(false)
   const [notice, setNotice] = useState('')
   const [confirmation, setConfirmation] = useState<{ message: string; onConfirm: () => void } | null>(null)
@@ -233,15 +277,23 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     }
   }, [letterModal])
   useEffect(() => {
+    if (challengeModal) {
+      if (!challengeRef.current?.open) challengeRef.current?.showModal()
+      return
+    }
+
+    if (challengeRef.current?.open) challengeRef.current.close()
+  }, [challengeModal !== null])
+  useEffect(() => {
     if (!confirmation) return
     const previousFocus = document.activeElement as HTMLElement | null
     confirmationRef.current?.showModal()
     return () => { if (previousFocus?.isConnected) previousFocus.focus() }
   }, [confirmation])
-  async function refresh(pages: AccountPages = listPages, search = recipientSearch) {
+  async function refresh(pages: AccountPages = listPages, filters: AccountListFilters = listFilters) {
     setError('')
     try {
-      const data = await fetchAccount(pages, search)
+      const data = await fetchAccount(pages, filters)
       setAccount({
         user: data,
         deliveries: data.deliveries,
@@ -266,10 +318,14 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     headingRef.current?.focus()
     window.scrollTo({ top: 0 })
   }, [section])
-  async function loadRecipientDeliveries(item: SavedRecipient, page = 1) {
+  async function loadRecipientDeliveries(
+    item: SavedRecipient,
+    page = 1,
+    filters = selectedRecipientFilters,
+  ) {
     setSelectedRecipientLoading(true)
     try {
-      const response = await fetchRecipientDeliveries(item, page)
+      const response = await fetchRecipientDeliveries(item, page, filters)
       setSelectedRecipientDeliveries(response.data)
       setSelectedRecipientPagination(response.meta)
       setSelectedRecipientPage(page)
@@ -292,7 +348,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     setSelectedRecipientDeliveries([])
     setSelectedRecipientPagination(null)
     setSelectedRecipientPage(1)
-    await loadRecipientDeliveries(item)
+    const nextFilters = { search: '', status: 'all' as const }
+    setSelectedRecipientFilters(nextFilters)
+    await loadRecipientDeliveries(item, 1, nextFilters)
   }
 
   function requestDestructiveAction(message: string, onConfirm: () => void) {
@@ -309,7 +367,7 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
       if (section === 'profile') {
         setProfileLocations(await fetchAllSavedLocations())
       }
-      if (selectedRecipient) await loadRecipientDeliveries(selectedRecipient, selectedRecipientPage)
+      if (selectedRecipient) await loadRecipientDeliveries(selectedRecipient, selectedRecipientPage, selectedRecipientFilters)
       if (successMessage) setNotice(successMessage)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível concluir a ação. Tente novamente.')
@@ -383,6 +441,24 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
       })
       setLocation({ name: '', label: '', latitude: '', longitude: '' })
     }, 'Lugar salvo.')
+  }
+  async function addProfileDefaultLocation(event: FormEvent) {
+    event.preventDefault()
+    if (location.latitude === '' || location.longitude === '') {
+      setError('Escolha um ponto no mapa antes de salvar o endereço padrão.')
+      return
+    }
+
+    await mutate(async () => {
+      await saveLocation({
+        ...location,
+        latitude: Number(location.latitude),
+        longitude: Number(location.longitude),
+        is_default: true,
+      })
+      setLocation({ name: '', label: '', latitude: '', longitude: '' })
+      setProfileLocationEditorOpen(false)
+    }, 'Novo endereço salvo como padrão.')
   }
   function updateLocationFromMap(value: { label: string; latitude?: number; longitude?: number }) {
     setLocation((current) => ({
@@ -458,17 +534,79 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     try {
       const response = await fetchIncomingDeliveryToken(item.public_id)
       if (openMessage) {
-        setLetterLoading(true)
-        const message = await openDeliveryMessage(item.public_id, response.data.access_token)
-        setLetterModal({ sender: item.sender_name, message: message.data.message })
-        await refresh()
-        return
+        try {
+          const message = await openDeliveryMessage(item.public_id, response.data.access_token)
+          setLetterModal({ sender: item.sender_name, message: message.data.message })
+          await refresh()
+          return
+        } catch (caught) {
+          if (!(caught instanceof ApiError) || caught.code !== 'DELIVERY_CHALLENGE_REQUIRED') throw caught
+
+          const challenge = await fetchDeliveryChallenge(item.public_id, response.data.access_token)
+          if (challenge.data.type !== 'password' && challenge.data.type !== 'hangman') {
+            throw new Error('Não foi possível carregar o desafio desta carta.')
+          }
+
+          setChallengeError('')
+          setChallengeModal({
+            publicId: item.public_id,
+            token: response.data.access_token,
+            sender: item.sender_name,
+            type: challenge.data.type,
+            attemptsRemaining: challenge.data.attempts_remaining,
+            pattern: challenge.data.pattern,
+            guessedLetters: challenge.data.guessed_letters,
+            wrongLetters: challenge.data.wrong_letters,
+          })
+          return
+        }
       }
       onTrack(response.data.public_id, response.data.access_token, 'recipient')
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Não foi possível abrir essa entrega.')
     } finally {
       setLetterLoading(false)
+    }
+  }
+  async function solveIncomingChallenge(answer: string) {
+    if (!challengeModal || !answer.trim() || challengeSubmitting) return
+
+    setChallengeSubmitting(true)
+    setChallengeError('')
+    try {
+      const response = await submitDeliveryChallenge(
+        challengeModal.publicId,
+        challengeModal.token,
+        answer.trim(),
+      )
+      if (!response.data.solved) {
+        setChallengeError('Essa resposta não abriu a carta. Tente novamente.')
+      } else {
+        const message = await openDeliveryMessage(challengeModal.publicId, challengeModal.token)
+        challengeRef.current?.close()
+        setChallengeModal(null)
+        setLetterModal({ sender: challengeModal.sender, message: message.data.message })
+        await refresh()
+        setChallengeSubmitting(false)
+        return
+      }
+    } catch (caught) {
+      setChallengeError(caught instanceof ApiError ? caught.message : 'Não foi possível verificar a resposta.')
+    }
+
+    try {
+      const current = await fetchDeliveryChallenge(challengeModal.publicId, challengeModal.token)
+      setChallengeModal((existing) => existing ? {
+        ...existing,
+        attemptsRemaining: current.data.attempts_remaining,
+        pattern: current.data.pattern,
+        guessedLetters: current.data.guessed_letters,
+        wrongLetters: current.data.wrong_letters,
+      } : existing)
+    } catch {
+      // Preserve o último estado do desafio se a atualização falhar.
+    } finally {
+      setChallengeSubmitting(false)
     }
   }
   const mapLocation = location.label && location.latitude !== '' && location.longitude !== ''
@@ -487,24 +625,40 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
   const currentSection = accountSections.find((item) => item.id === section)!
   const readyLetters = unopenedDeliveries.filter((item) => item.status === 'DELIVERED')
   const journeyPreviews = prioritizeUpcomingDeliveries(activeDeliveries, 3)
-  const visibleRecipients = filterSavedRecipients(account?.recipients ?? [], recipientSearch)
+  const visibleRecipients = account?.recipients ?? []
   const recipientsWithEmail = account?.recipients.filter((item) => item.email) ?? []
   function changeListPage(key: AccountListKey, page: number) {
     const nextPages = { ...listPages, [key]: page }
     setListPages(nextPages)
-    void refresh(nextPages, recipientSearch)
+    void refresh(nextPages, listFilters)
   }
 
   function searchRecipients(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextPages = { ...listPages, recipients: 1 }
     setListPages(nextPages)
-    void refresh(nextPages, recipientSearch)
+    const nextFilters = { ...listFilters, recipientsSearch: recipientSearch }
+    setListFilters(nextFilters)
+    void refresh(nextPages, nextFilters)
+  }
+
+  function searchAccountList(event: FormEvent<HTMLFormElement>, keys: AccountListKey[], filters: AccountListFilters) {
+    event.preventDefault()
+    const nextPages = { ...listPages }
+    keys.forEach((key) => { nextPages[key] = 1 })
+    setListPages(nextPages)
+    setListFilters(filters)
+    void refresh(nextPages, filters)
   }
   return (
     <Shell
       navigation={
-        <AccountNavigation section={section} onNavigate={onNavigate} ready={readyLetters.length} />
+        <AccountNavigation
+          section={section}
+          onNavigate={onNavigate}
+          onCreate={onCreate}
+          ready={readyLetters.length}
+        />
       }
       eyebrow="Meu correio"
       onHome={onHome}
@@ -523,9 +677,11 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                 ) : currentSection.label}
               </h1>
               <p>{section === 'overview' ? 'Prepare uma surpresa e acompanhe o caminho das suas cartas.' : currentSection.description}</p>
-              <button className="button primary" type="button" onClick={onCreate}>
-                + Escrever uma carta
-              </button>
+              {section === 'overview' && (
+                <button className="button primary" type="button" onClick={onCreate}>
+                  + Escrever uma carta
+                </button>
+              )}
             </div>
             {section === 'overview' && <MailArt />}
           </header>
@@ -668,22 +824,31 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
           )}
           {account && section === 'profile' && (
             <section className="account-profile">
-              <h2>Dados da conta</h2>
-              <dl>
-                <dt>Nome</dt>
-                <dd>{account.user.name}</dd>
-                <dt>E-mail</dt>
-                <dd>{account.user.email}</dd>
+              <header className="account-profile-header">
+                <p className="account-section-kicker">Informações pessoais</p>
+                <h2>Dados da conta</h2>
+                <p>Confira seus dados e escolha como as entregas destinadas a você devem chegar.</p>
+              </header>
+              <dl className="account-profile-details">
+                <div>
+                  <dt>Nome</dt>
+                  <dd>{account.user.name}</dd>
+                </div>
+                <div>
+                  <dt>E-mail</dt>
+                  <dd>{account.user.email}</dd>
+                  <small>{account.user.email_verified_at ? 'E-mail confirmado' : 'E-mail aguardando confirmação'}</small>
+                </div>
               </dl>
-              <p>Mensagens enviadas para este e-mail aparecem na sua caixa de cartas.</p>
               <div className="account-preference-setting account-default-location-setting">
-                <h2>Endereço de partida padrão</h2>
-                <p>Este é o endereço usado como ponto de partida quando você escolher reutilizar um lugar salvo em uma nova carta.</p>
-                {profileLocations.length === 0 ? (
-                  <p className="muted-copy">Salve um lugar na Agenda para definir um endereço de partida.</p>
-                ) : (
+                <div className="account-profile-setting-heading">
+                  <p className="account-section-kicker">Para novas cartas</p>
+                  <h2>Endereço de partida padrão</h2>
+                  <p>Este local será sugerido quando você iniciar uma entrega. Escolha um endereço salvo ou abra a opção de alteração para cadastrar outro.</p>
+                </div>
+                {profileLocations.length > 0 && (
                   <label htmlFor="profile-default-location">
-                    Escolha o endereço de partida
+                    Usar um endereço salvo
                     <select
                       id="profile-default-location"
                       value={String(profileLocations.find((item) => item.is_default)?.id ?? '')}
@@ -701,9 +866,59 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                     </select>
                   </label>
                 )}
+                <div className="account-profile-location-editor">
+                  <button
+                    className="button secondary"
+                    type="button"
+                    aria-expanded={profileLocationEditorOpen}
+                    aria-controls="profile-location-editor"
+                    onClick={() => setProfileLocationEditorOpen((open) => !open)}
+                  >
+                    {profileLocationEditorOpen
+                      ? 'Cancelar alteração'
+                      : profileLocations.some((item) => item.is_default)
+                        ? 'Alterar endereço padrão'
+                        : 'Definir endereço padrão'}
+                  </button>
+                  {profileLocationEditorOpen && (
+                    <form
+                      id="profile-location-editor"
+                      className="account-profile-location-form"
+                      onSubmit={addProfileDefaultLocation}
+                    >
+                      <h3>Adicionar novo endereço padrão</h3>
+                      <label htmlFor="profile-location-name">Nome para este local</label>
+                      <input
+                        id="profile-location-name"
+                        required
+                        maxLength={80}
+                        value={location.name}
+                        onChange={(event) => setLocation((current) => ({ ...current, name: event.target.value }))}
+                        placeholder="Ex.: Minha casa"
+                      />
+                      <div className="saved-location-map">
+                        <LocationPicker
+                          center={location.longitude !== '' && location.latitude !== ''
+                            ? [Number(location.longitude), Number(location.latitude)]
+                            : [0, 0]}
+                          location={mapLocation}
+                          onChange={updateLocationFromMap}
+                          onClear={() => setLocation((current) => ({ ...current, label: '' }))}
+                          clearLabel="escolher outro ponto"
+                        />
+                      </div>
+                      <button className="button primary" type="submit" disabled={busy}>
+                        {busy ? 'Salvando…' : 'Salvar como endereço padrão'}
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
               <div className="account-preference-setting">
-                <h2>Receber entregas de contatos</h2>
+                <div className="account-profile-setting-heading">
+                  <p className="account-section-kicker">Privacidade e recebimento</p>
+                  <h2>Receber entregas de contatos</h2>
+                </div>
                 <p>Quando ativado, pessoas com uma conta poderão enviar cartas para seu endereço padrão ou para uma preferência específica.</p>
                 <label className="save-new-option">
                   <input
@@ -780,6 +995,16 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
               )}
             </section>
           )}
+          {account && section === 'letters' && (
+            <AccountSearchField
+              id="incoming-delivery-search"
+              label="Buscar cartas recebidas"
+              value={listFilters.incomingSearch ?? ''}
+              placeholder="Remetente ou local"
+              onChange={(value) => setListFilters((current) => ({ ...current, incomingSearch: value }))}
+              onSubmit={(event) => searchAccountList(event, ['unopenedDeliveries', 'openedLetters'], listFilters)}
+            />
+          )}
           {account && section === 'letters' && unopenedDeliveries.length > 0 && (
             <section className="account-section incoming-section" aria-labelledby="new-deliveries-title">
               <div className="account-section-heading">
@@ -817,6 +1042,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                   </article>
                 ))}
                 </div>
+              {unopenedDeliveries.length === 0 && listFilters.incomingSearch && (
+                <p>Nenhuma mensagem corresponde à busca.</p>
+              )}
               <AccountPagination page={account?.pagination.unopenedDeliveries.current_page ?? 1} total={unopenedCount} onPageChange={(page) => changeListPage('unopenedDeliveries', page)} label="novas mensagens" />
             </section>
           )}
@@ -831,7 +1059,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
               </div>
               <p className="account-section-description">Releia suas cartas abertas e veja os detalhes de cada entrega.</p>
               {openedLetters.length === 0 ? (
-                <p>Nenhuma carta aberta ainda. Quando você abrir uma mensagem, ela aparecerá aqui.</p>
+                <p>{listFilters.incomingSearch
+                  ? 'Nenhuma carta aberta corresponde à busca.'
+                  : 'Nenhuma carta aberta ainda. Quando você abrir uma mensagem, ela aparecerá aqui.'}</p>
               ) : (
                 <div className="incoming-delivery-list">
                   {openedLetters.map((item) => (
@@ -888,6 +1118,34 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
               </p>
             </dialog>
           )}
+          {challengeModal && (
+            <dialog
+              ref={challengeRef}
+              className="letter-modal account-challenge-modal"
+              aria-labelledby="delivery-challenge-title"
+              onCancel={() => setChallengeModal(null)}
+              onClose={() => setChallengeModal(null)}
+            >
+              <button
+                className="letter-modal-close"
+                type="button"
+                aria-label="Fechar desafio"
+                onClick={() => setChallengeModal(null)}
+              >
+                ×
+              </button>
+              <DeliveryChallenge
+                attemptsRemaining={challengeModal.attemptsRemaining}
+                error={challengeError}
+                submitting={challengeSubmitting}
+                onSubmit={(answer) => { void solveIncomingChallenge(answer) }}
+                type={challengeModal.type}
+                pattern={challengeModal.pattern}
+                guessedLetters={challengeModal.guessedLetters}
+                wrongLetters={challengeModal.wrongLetters}
+              />
+            </dialog>
+          )}
           {confirmation && (
             <dialog
               ref={confirmationRef}
@@ -924,32 +1182,63 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                 </div>
                 <span>{trackedCount}</span>
               </div>
-              <p className="account-section-description">Salve um link recebido para acompanhar a viagem direto da sua conta.</p>
-              <form className="tracked-delivery-form" onSubmit={addTrackedDelivery}>
-                <div className="tracked-delivery-fields">
-                  <label htmlFor="tracked-delivery-link">Link da entrega</label>
+              <div className="tracked-list-filter-panel">
+                <h3>Filtrar acompanhamentos</h3>
+                <p className="muted-copy">Busque pelo nome, etiqueta ou local e refine pela situação.</p>
+                <form
+                  className="agenda-search account-list-search"
+                  onSubmit={(event) => searchAccountList(event, ['trackedDeliveries'], listFilters)}
+                >
+                  <label htmlFor="tracked-list-search">Buscar entrega acompanhada</label>
                   <input
-                    id="tracked-delivery-link"
-                    type="url"
-                    required
-                    value={trackedLink}
-                    onChange={(event) => setTrackedLink(event.target.value)}
-                    placeholder="https://cartopia.../d/...#token=..." />
-                  <label htmlFor="tracked-delivery-label">
-                    Nome para lembrar
-                    <small>(opcional)</small>
-                  </label>
-                  <input
-                    id="tracked-delivery-label"
-                    value={trackedLabel}
-                    onChange={(event) => setTrackedLabel(event.target.value)}
-                    placeholder="Ex.: Carta da Ana" />
-                </div>
-                <button
-                  className="button secondary"
-                  type="submit"
-                  disabled={savingTracked}>{savingTracked ? 'Salvando…' : 'Salvar entrega'}</button>
-              </form>
+                    id="tracked-list-search"
+                    type="search"
+                    value={listFilters.trackedSearch ?? ''}
+                    onChange={(event) => setListFilters((current) => ({ ...current, trackedSearch: event.target.value }))}
+                    placeholder="Nome, etiqueta ou local"
+                  />
+                  <label htmlFor="tracked-list-status">Situação</label>
+                  <select
+                    id="tracked-list-status"
+                    value={listFilters.trackedStatus ?? 'all'}
+                    onChange={(event) => setListFilters((current) => ({ ...current, trackedStatus: event.target.value as AccountListFilters['trackedStatus'] }))}
+                  >
+                    <option value="all">Todas</option>
+                    <option value="journey">Em andamento</option>
+                    <option value="delivered">Entregues</option>
+                  </select>
+                  <button className="button secondary" type="submit">Filtrar</button>
+                </form>
+              </div>
+              <details className="account-add-item tracked-add-item">
+                <summary>Adicionar acompanhamento</summary>
+                <p className="muted-copy">Salve um link recebido para acompanhar a viagem direto da sua conta.</p>
+                <form className="tracked-delivery-form" onSubmit={addTrackedDelivery}>
+                  <div className="tracked-delivery-fields">
+                    <label htmlFor="tracked-delivery-link">Link da entrega</label>
+                    <input
+                      id="tracked-delivery-link"
+                      type="url"
+                      required
+                      value={trackedLink}
+                      onChange={(event) => setTrackedLink(event.target.value)}
+                      placeholder="https://cartopia.../d/...#token=..." />
+                    <label htmlFor="tracked-delivery-label">
+                      Nome para lembrar
+                      <small>(opcional)</small>
+                    </label>
+                    <input
+                      id="tracked-delivery-label"
+                      value={trackedLabel}
+                      onChange={(event) => setTrackedLabel(event.target.value)}
+                      placeholder="Ex.: Carta da Ana" />
+                  </div>
+                  <button
+                    className="button secondary"
+                    type="submit"
+                    disabled={savingTracked}>{savingTracked ? 'Salvando…' : 'Salvar entrega'}</button>
+                </form>
+              </details>
               {trackedCount > 0 && <div className="tracked-delivery-list">{account?.trackedDeliveries.map((item) => (
                 <article className="tracked-delivery-card" key={item.id}>
                   <div className="tracked-delivery-card-main">
@@ -974,6 +1263,11 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                   </div>
                 </article>
               ))}</div>}
+              {trackedCount === 0 && (
+                <p>{listFilters.trackedSearch || (listFilters.trackedStatus && listFilters.trackedStatus !== 'all')
+                  ? 'Nenhuma entrega acompanhada corresponde aos filtros.'
+                  : 'Você ainda não acompanha entregas.'}</p>
+              )}
               <AccountPagination page={account?.pagination.trackedDeliveries.current_page ?? 1} total={trackedCount} onPageChange={(page) => changeListPage('trackedDeliveries', page)} label="entregas acompanhadas" />
             </section>
           )}
@@ -986,6 +1280,30 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                 </div>
                 <span>{deliveryCount} {deliveryCount === 1 ? 'envio' : 'envios'}</span>
               </div>
+              <form
+                className="agenda-search account-list-search"
+                onSubmit={(event) => searchAccountList(event, ['deliveries'], listFilters)}
+              >
+                <label htmlFor="sent-list-search">Buscar envios</label>
+                <input
+                  id="sent-list-search"
+                  type="search"
+                  value={listFilters.deliveriesSearch ?? ''}
+                  onChange={(event) => setListFilters((current) => ({ ...current, deliveriesSearch: event.target.value }))}
+                  placeholder="Destinatário"
+                />
+                <label htmlFor="sent-list-status">Situação</label>
+                <select
+                  id="sent-list-status"
+                  value={listFilters.deliveriesStatus ?? 'all'}
+                  onChange={(event) => setListFilters((current) => ({ ...current, deliveriesStatus: event.target.value as AccountListFilters['deliveriesStatus'] }))}
+                >
+                  <option value="all">Todas</option>
+                  <option value="journey">Em andamento</option>
+                  <option value="delivered">Entregues</option>
+                </select>
+                <button className="button secondary" type="submit">Filtrar</button>
+              </form>
               {deliveryCount ? account?.deliveries.map((delivery) => (
                 <article className="delivery-history-card" key={delivery.public_id}>
                   <div className="delivery-history-topline">
@@ -1012,7 +1330,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                     Entrar na entrega
                   </button>
                 </article>
-              )) : <div className="account-empty-state">
+              )) : listFilters.deliveriesSearch || (listFilters.deliveriesStatus && listFilters.deliveriesStatus !== 'all')
+                ? <p>Nenhum envio corresponde aos filtros.</p>
+                : <div className="account-empty-state">
                 <span aria-hidden="true">✦</span>
                 <p>Suas próximas aventuras aparecerão aqui.</p>
                 <small>Crie uma entrega e acompanhe cada passo da viagem.</small>
@@ -1030,6 +1350,14 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                   </div>
                   <span>{locationCount}</span>
                 </div>
+                <AccountSearchField
+                  id="location-list-search"
+                  label="Buscar lugar salvo"
+                  value={listFilters.locationsSearch ?? ''}
+                  placeholder="Nome ou endereço"
+                  onChange={(value) => setListFilters((current) => ({ ...current, locationsSearch: value }))}
+                  onSubmit={(event) => searchAccountList(event, ['locations'], listFilters)}
+                />
                 {locationCount === 0 && <p className="muted-copy">Salve um lugar para reutilizar nas próximas cartas.</p>}
                 {account?.locations.map((item) => (
                   <Fragment key={item.id}>
@@ -1129,6 +1457,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                   )}
                   </Fragment>
                 ))}
+                {account.locations.length === 0 && listFilters.locationsSearch && (
+                  <p className="muted-copy">Nenhum lugar corresponde à busca.</p>
+                )}
                 <AccountPagination page={account?.pagination.locations.current_page ?? 1} total={locationCount} onPageChange={(page) => changeListPage('locations', page)} label="lugares salvos" />
                 <details className="account-add-item">
                   <summary>Adicionar lugar</summary>
@@ -1158,6 +1489,14 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                 <details className="account-add-item">
                   <summary>Preferências para contatos</summary>
                   <p className="muted-copy">Escolha qual dos seus lugares cada contato poderá usar ao enviar uma carta.</p>
+                  <AccountSearchField
+                    id="preference-list-search"
+                    label="Buscar preferência"
+                    value={listFilters.preferencesSearch ?? ''}
+                    placeholder="Contato ou lugar"
+                    onChange={(value) => setListFilters((current) => ({ ...current, preferencesSearch: value }))}
+                    onSubmit={(event) => searchAccountList(event, ['deliveryPreferences'], listFilters)}
+                  />
                   {account.deliveryPreferences.map((item) => (
                     <article className="saved-item" key={item.id}>
                       <span
@@ -1189,6 +1528,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                       </div>
                     </article>
                   ))}
+                  {account.deliveryPreferences.length === 0 && listFilters.preferencesSearch && (
+                    <p className="muted-copy">Nenhuma preferência corresponde à busca.</p>
+                  )}
                   <AccountPagination page={account.pagination.deliveryPreferences.current_page} total={account.pagination.deliveryPreferences.total} onPageChange={(page) => changeListPage('deliveryPreferences', page)} label="preferências para contatos" />
                   <form className="account-form compact" onSubmit={addDeliveryPreference}>
                     <label htmlFor="preference-recipient">Contato autorizado</label>
@@ -1227,16 +1569,14 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                 </div>
                 {recipientCount === 0 && <p className="muted-copy">Adicione alguém especial à sua agenda.</p>}
                 {(recipientCount > 0 || recipientSearch) && (
-                  <form className="agenda-search" onSubmit={searchRecipients}>
-                    <label htmlFor="agenda-recipient-search">Pesquisar pessoa</label>
-                    <input
-                      id="agenda-recipient-search"
-                      type="search"
-                      value={recipientSearch}
-                      onChange={(event) => setRecipientSearch(event.target.value)}
-                      placeholder="Nome, apelido ou e-mail" />
-                    <button className="button secondary" type="submit">Pesquisar</button>
-                  </form>
+                  <AccountSearchField
+                    id="agenda-recipient-search"
+                    label="Pesquisar pessoa"
+                    value={recipientSearch}
+                    onChange={setRecipientSearch}
+                    placeholder="Nome, apelido ou e-mail"
+                    onSubmit={searchRecipients}
+                  />
                 )}
                 {(recipientCount > 0 || recipientSearch) && visibleRecipients.length === 0 && (
                   <p className="muted-copy">Nenhuma pessoa encontrada nessa busca.</p>
@@ -1368,6 +1708,36 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                     </div>
                     <span>{selectedRecipientPagination?.total ?? 0}</span>
                   </div>
+                  <form
+                    className="agenda-search account-list-search"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      if (selectedRecipient) {
+                        setSelectedRecipientPage(1)
+                        void loadRecipientDeliveries(selectedRecipient, 1, selectedRecipientFilters)
+                      }
+                    }}
+                  >
+                    <label htmlFor="recipient-delivery-search">Buscar cartas</label>
+                    <input
+                      id="recipient-delivery-search"
+                      type="search"
+                      value={selectedRecipientFilters.search}
+                      onChange={(event) => setSelectedRecipientFilters((current) => ({ ...current, search: event.target.value }))}
+                      placeholder="Origem ou destino"
+                    />
+                    <label htmlFor="recipient-delivery-status">Situação</label>
+                    <select
+                      id="recipient-delivery-status"
+                      value={selectedRecipientFilters.status}
+                      onChange={(event) => setSelectedRecipientFilters((current) => ({ ...current, status: event.target.value as typeof current.status }))}
+                    >
+                      <option value="all">Todas</option>
+                      <option value="journey">Em andamento</option>
+                      <option value="delivered">Entregues</option>
+                    </select>
+                    <button className="button secondary" type="submit">Filtrar</button>
+                  </form>
                   {selectedRecipientLoading ? (
                     <p role="status">Carregando cartas…</p>
                   ) : selectedRecipientDeliveries.length === 0 ? (
