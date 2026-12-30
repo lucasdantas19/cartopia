@@ -13,6 +13,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/nunito-sans": "^6.0.1",
     "laravel-echo": "^2.6.1",
     "maplibre-gl": "^6.15.0",
     "pusher-js": "^8.6.0",

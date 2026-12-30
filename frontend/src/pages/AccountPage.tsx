@@ -1,3 +1,6 @@
+import '@fontsource-variable/nunito-sans'
+import { AccountNavigation } from '../components/account/AccountNavigation'
+import { MailArt } from '../components/account/MailArt'
 import { VerifyEmail } from '../components/account/VerifyEmail'
 import { accountSections, type AccountSection } from '../utils/accountNavigation'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -32,6 +35,47 @@ const statusLabels: Record<string, string> = {
 
 function statusLabel(status: string): string {
   return statusLabels[status] ?? status
+}
+
+interface MailPreviewProps {
+  letters: IncomingDelivery[]
+  letterLoading: boolean
+  onViewAll: () => void
+  onOpen: (item: IncomingDelivery, read: boolean) => void
+}
+
+function MailPreview({ letters, letterLoading, onViewAll, onOpen }: MailPreviewProps) {
+  return (
+    <section aria-labelledby="mail-preview-title">
+      <div className="account-journeys-heading">
+        <div>
+          <p className="account-section-kicker">Chegou para você</p>
+          <h2 id="mail-preview-title">Sua caixa postal</h2>
+        </div>
+        <button type="button" onClick={onViewAll}>Ver cartas →</button>
+      </div>
+      {letters.length === 0 && (
+        <p className="account-journeys-message">Suas cartas vão aparecer aqui.</p>
+      )}
+      {letters.slice(0, 2).map((item) => {
+        const canRead = item.status === 'DELIVERED' || Boolean(item.opened_at)
+        return (
+          <article key={item.public_id} className="mail-paper">
+            <small>{item.opened_at ? 'Carta aberta' : canRead ? 'Nova carta' : statusLabel(item.status)}</small>
+            <h3>{item.sender_name ? `De ${item.sender_name}` : 'Uma surpresa para você'}</h3>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={letterLoading}
+              onClick={() => onOpen(item, canRead)}
+            >
+              {item.opened_at ? 'Reler carta' : canRead ? 'Abrir carta' : 'Acompanhar viagem'}
+            </button>
+          </article>
+        )
+      })}
+    </section>
+  )
 }
 
 function AgendaIcon({ kind }: { kind: 'letter' | 'place' | 'person' }) {
@@ -143,6 +187,7 @@ function AccountPagination({ page, total, onPageChange, label }: AccountPaginati
 
 export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, onLogout, onTrack }: AccountPageProps) {
   const [account, setAccount] = useState<{ user: AuthUser; deliveries: AccountDelivery[]; locations: SavedLocation[]; recipients: SavedRecipient[]; trackedDeliveries: TrackedDelivery[]; incomingDeliveries: IncomingDelivery[]; deliverySettings: DeliverySettings; deliveryPreferences: DeliveryPreference[]; pagination: Record<AccountListKey, PaginationMeta> } | null>(null)
+  const letterTrigger = useRef<HTMLElement | null>(null)
   const letterRef = useRef<HTMLDialogElement>(null)
   const confirmationRef = useRef<HTMLDialogElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -179,9 +224,13 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
   }, [])
   useEffect(() => {
     if (!letterModal) return
-    const previousFocus = document.activeElement as HTMLElement | null
+    const previousFocus = letterTrigger.current
+    const fallback = headingRef.current
     letterRef.current?.showModal()
-    return () => { if (previousFocus?.isConnected) previousFocus.focus() }
+    return () => {
+      const target = previousFocus?.isConnected ? previousFocus : fallback
+      target?.focus()
+    }
   }, [letterModal])
   useEffect(() => {
     if (!confirmation) return
@@ -393,7 +442,7 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     }
   }
 
-  async function openSentDelivery(item: AccountDelivery) {
+  async function openSentDelivery(item: Pick<AccountDelivery, 'public_id'>) {
     try {
       const response = await fetchSentDeliveryToken(item.public_id)
       onTrack(response.data.public_id, response.data.access_token, 'sender')
@@ -402,6 +451,9 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
     }
   }
   async function openIncomingDelivery(item: IncomingDelivery, openMessage = false) {
+    if (openMessage) {
+      letterTrigger.current = document.activeElement as HTMLElement | null
+    }
     setLetterLoading(true)
     try {
       const response = await fetchIncomingDeliveryToken(item.public_id)
@@ -451,39 +503,31 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
   }
   return (
     <Shell
+      navigation={
+        <AccountNavigation section={section} onNavigate={onNavigate} ready={readyLetters.length} />
+      }
       eyebrow="Meu correio"
       onHome={onHome}
       onPrivacy={onPrivacy}>
       <div className="account-workspace">
-        <aside className="account-navigation">
-          <p className="account-nav-label">Minha conta</p>
-          <nav aria-label="Navegação da conta">
-            {accountSections.map((item) => (
-              <a
-                key={item.id}
-                href={item.path}
-                aria-current={section === item.id ? 'page' : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                  event.preventDefault()
-                  onNavigate(item.path)
-                }}
-              >
-                {item.label}
-                {item.id === 'letters' && readyLetters.length > 0 && <span>{readyLetters.length}</span>}
-              </a>
-            ))}
-          </nav>
-          <button
-            className="button primary"
-            type="button"
-            onClick={onCreate}>Escrever uma carta</button>
-        </aside>
         <div className="account-content" aria-busy={busy}>
           <header className="account-page-heading">
-            <p className="eyebrow">{section === 'overview' ? `Olá, ${firstName}` : 'Meu correio'}</p>
-            <h1 ref={headingRef} tabIndex={-1}>{currentSection.label}</h1>
-            <p>{currentSection.description}</p>
+            <div>
+              <p className="eyebrow">Seu correio pessoal</p>
+              <h1 ref={headingRef} tabIndex={-1}>
+                {section === 'overview' ? (
+                  <>
+                    {account ? `Olá, ${firstName}!` : 'Meu correio'}
+                    <span>Uma carta muda o dia.</span>
+                  </>
+                ) : currentSection.label}
+              </h1>
+              <p>{section === 'overview' ? 'Prepare uma surpresa e acompanhe o caminho das suas cartas.' : currentSection.description}</p>
+              <button className="button primary" type="button" onClick={onCreate}>
+                + Escrever uma carta
+              </button>
+            </div>
+            {section === 'overview' && <MailArt />}
           </header>
           {account?.user.email_verified_at === null && (
             <VerifyEmail email={account.user.email} onVerified={() => void refresh()} />
@@ -502,6 +546,8 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
           )}
           {account && section === 'overview' && (
             <section className="account-dashboard" aria-label="Resumo do seu correio">
+              <p className="account-section-kicker">Seu correio</p>
+              <h2>Por onde vamos hoje?</h2>
               <nav className="account-quick-links" aria-label="Atalhos do correio">
                 <button
                   className="account-shortcut-card mailbox-shortcut"
@@ -539,63 +585,75 @@ export function AccountPage({ section, onNavigate, onHome, onCreate, onPrivacy, 
                   </svg>
                 </button>
                 <button
-                  className="account-shortcut-card new-letter-shortcut"
+                  className="account-shortcut-card agenda-shortcut"
                   type="button"
-                  onClick={onCreate}>
+                  onClick={() => onNavigate('/conta/agenda')}>
                   <span className="account-shortcut-art">
-                    <AccountShortcutIllustration kind="letter" />
+                    <AccountShortcutIllustration kind="agenda" />
                   </span>
                   <span className="account-shortcut-copy">
-                    <strong>Nova carta</strong>
-                    <small>Prepare uma surpresa especial</small>
+                    <strong>Minha agenda</strong>
+                    <small>Pessoas e lugares queridos</small>
                   </span>
                   <svg className="account-shortcut-arrow" viewBox="0 0 20 20" aria-hidden="true">
                     <path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
               </nav>
-              <section className="account-journeys" aria-labelledby="account-journeys-title">
-                <div className="account-journeys-heading">
-                  <div>
-                    <p className="account-section-kicker">A caminho</p>
-                    <h2 id="account-journeys-title">Cartas em jornada</h2>
+              <div className="mail-columns">
+                <section className="account-journeys" aria-labelledby="account-journeys-title">
+                  <div className="account-journeys-heading">
+                    <div>
+                      <p className="account-section-kicker">A caminho</p>
+                      <h2 id="account-journeys-title">Cartas em jornada</h2>
+                    </div>
+                    {activeDeliveries.length > 0 && (
+                      <button type="button" onClick={() => onNavigate('/conta/envios')}>
+                        Ver todas <span aria-hidden="true">→</span>
+                      </button>
+                    )}
                   </div>
-                  {activeDeliveries.length > 0 && (
-                    <button type="button" onClick={() => onNavigate('/conta/envios')}>
-                      Ver todas <span aria-hidden="true">→</span>
-                    </button>
+                  {activeMapLoading ? (
+                    <p className="account-journeys-message" role="status">Procurando cartas em trânsito…</p>
+                  ) : activeMapError ? (
+                    <p className="account-journeys-message error-message" role="alert">{activeMapError}</p>
+                  ) : journeyPreviews.length === 0 ? (
+                    <p className="account-journeys-message">Nenhuma carta em trânsito por enquanto. As próximas aventuras aparecem aqui.</p>
+                  ) : (
+                    <div className="account-journey-list">
+                      {journeyPreviews.map((delivery) => {
+                        const progress = Math.round(progressRatioFromInstants(delivery.starts_at, delivery.arrives_at, clockNow) * 100)
+                        return (
+                          <button
+                            className="account-journey-card"
+                            key={delivery.public_id}
+                            type="button"
+                            onClick={() => void openSentDelivery(delivery)}>
+                            <span className="account-journey-card-topline">
+                              <strong>Para {delivery.recipient_name}</strong>
+                              <small>{statusLabel(delivery.status)}</small>
+                            </span>
+                            <span className="account-journey-route">{delivery.origin} <span aria-hidden="true">→</span> {delivery.destination}</span>
+                            <span className="account-journey-progress" role="progressbar" aria-label={`Progresso da carta para ${delivery.recipient_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                              <span style={{ width: `${progress}%` }} />
+                            </span>
+                            <span className="journey-eta">
+                              {formatRemaining(delivery.arrives_at, clockNow)}
+                              <b>Acompanhar →</b>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
                   )}
-                </div>
-                {activeMapLoading ? (
-                  <p className="account-journeys-message" role="status">Procurando cartas em trânsito…</p>
-                ) : activeMapError ? (
-                  <p className="account-journeys-message error-message" role="alert">{activeMapError}</p>
-                ) : journeyPreviews.length === 0 ? (
-                  <p className="account-journeys-message">Nenhuma carta em trânsito por enquanto. As próximas aventuras aparecem aqui.</p>
-                ) : (
-                  <div className="account-journey-list">
-                    {journeyPreviews.map((delivery) => {
-                      const progress = Math.round(progressRatioFromInstants(delivery.starts_at, delivery.arrives_at, clockNow) * 100)
-                      return (
-                        <button
-                          className="account-journey-card"
-                          key={delivery.public_id}
-                          type="button"
-                          onClick={() => onNavigate('/conta/envios')}>
-                          <span className="account-journey-card-topline">
-                            <strong>Para {delivery.recipient_name}</strong>
-                            <small>{formatRemaining(delivery.arrives_at, clockNow)}</small>
-                          </span>
-                          <span className="account-journey-route">{delivery.origin} <span aria-hidden="true">→</span> {delivery.destination}</span>
-                          <span className="account-journey-progress" role="progressbar" aria-label={`Progresso da carta para ${delivery.recipient_name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                            <span style={{ width: `${progress}%` }} />
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </section>
+                </section>
+                <MailPreview
+                  letters={account.incomingDeliveries}
+                  letterLoading={letterLoading}
+                  onViewAll={() => onNavigate('/conta/cartas')}
+                  onOpen={openIncomingDelivery}
+                />
+              </div>
               <div className="account-agenda-shortcut">
                 <div>
                   <h2>Sua agenda</h2>
