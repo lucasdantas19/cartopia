@@ -69,6 +69,7 @@ jobs:
           VITE_API_URL: https://staging-cartopia.ourhistory.com.br/api
           VITE_REVERB_ENABLED: 'false'
           VITE_MAPBOX_ACCESS_TOKEN: ${{ vars.VITE_MAPBOX_ACCESS_TOKEN }}
+          VITE_PRIVACY_CONTACT_EMAIL: ${{ vars.VITE_PRIVACY_CONTACT_EMAIL }}
         run: |
           npm ci
           npm run format:css:check
