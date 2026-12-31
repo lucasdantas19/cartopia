@@ -67,8 +67,7 @@
   border-radius: 1rem;
   background:
     radial-gradient(ellipse at 18% 22%, rgba(169, 200, 167, 0.35) 0 11%, transparent 12%),
-    radial-gradient(ellipse at 78% 76%, rgba(169, 200, 167, 0.32) 0 13%, transparent 14%),
-    #f2f0e9;
+    radial-gradient(ellipse at 78% 76%, rgba(169, 200, 167, 0.32) 0 13%, transparent 14%), #f2f0e9;
   text-align: left;
 }
 .demo-map svg {
@@ -316,7 +315,9 @@
   font-size: 0.88rem;
   font-weight: 650;
   transform: rotate(-1.2deg);
-  transition: box-shadow 150ms ease, transform 150ms ease;
+  transition:
+    box-shadow 150ms ease,
+    transform 150ms ease;
 }
 .letter-photo-add:hover:not(:disabled) {
   box-shadow: 0 8px 20px #30204430;

@@ -97,7 +97,10 @@
   border-radius: 0.85rem;
   background: #fff9ed;
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
 }
 .admin-courier-upload > svg {
   grid-row: span 3;

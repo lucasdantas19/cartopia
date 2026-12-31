@@ -459,7 +459,9 @@
   color: #fff;
   font-size: 0.95rem;
   font-weight: 800;
-  transition: background-color 150ms ease, transform 150ms ease;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
 }
 .account-content .tracked-add-item summary::-webkit-details-marker {
   display: none;

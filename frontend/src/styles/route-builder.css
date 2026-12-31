@@ -323,7 +323,10 @@
   color: var(--brand-primary);
   cursor: pointer;
   text-align: left;
-  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
 }
 .add-step-card:hover {
   border-color: var(--brand-primary);
