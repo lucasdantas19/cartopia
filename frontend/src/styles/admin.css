@@ -80,6 +80,81 @@
 .admin-courier-form select {
   min-width: 0;
 }
+.admin-courier-form .admin-courier-image-field input {
+  min-width: 0;
+}
+.admin-courier-image-field {
+  grid-column: 1 / -1;
+}
+.admin-courier-upload {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.8rem;
+  row-gap: 0.2rem;
+  padding: 1rem;
+  border: 1px dashed var(--brand-primary);
+  border-radius: 0.85rem;
+  background: #fff9ed;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+.admin-courier-upload > svg {
+  grid-row: span 3;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.5rem;
+  border-radius: 0.7rem;
+  background: var(--brand-primary);
+  fill: none;
+  stroke: white;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+.admin-courier-upload strong {
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.admin-courier-upload > span,
+.admin-courier-upload small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-courier-image-field:hover .admin-courier-upload,
+.admin-courier-image-field:focus-within .admin-courier-upload {
+  border-color: var(--ink);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(32, 56, 68, 0.1);
+}
+.admin-courier-image-field:focus-within .admin-courier-upload {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.admin-courier-image-preview {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.admin-courier-image-preview img {
+  width: min(100%, 20rem);
+  height: 9rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: white;
+  object-fit: contain;
+}
+.admin-courier-form > .admin-actions {
+  grid-column: 1 / -1;
+}
 .admin-toolbar .admin-actions {
   flex-wrap: wrap;
 }

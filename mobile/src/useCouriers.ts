@@ -29,11 +29,13 @@ export function useCouriers() {
     let current = true
     fetchCouriers().then(({ data }) => {
       if (!current) return
-      const all = data.map(({ code, label, art, active }) => ({
+      const all = data.map(({ code, label, art, active, image_url }) => ({
         code,
         label,
         active,
-        image: defaults.find((item) => item.code === art)?.image ?? defaults[0].image,
+        image: image_url
+          ? { uri: image_url }
+          : defaults.find((item) => item.code === art)?.image ?? defaults[0].image,
       }))
       const active = all.filter((item) => item.active)
       if (active.length) setCatalog({ all, active, loaded: true })

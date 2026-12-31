@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
-import { couriers, getCourier, type CourierRecord } from '../../domain/delivery/couriers'
+import { useEffect, useState, type FormEvent } from 'react'
+import { getCourier, type CourierRecord } from '../../domain/delivery/couriers'
 import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { ApiError, changeCourier } from '../../services/api'
 import type { AdminPanelProps } from './AdminOverview'
 
-const blank = { code: '', label: '', description: '', motto: '', art: couriers[0].code, active: true }
+const blank = { code: '', label: '', description: '', motto: '', art: 'custom', active: true }
 
 export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
   const { records, setRecords, failed, active } = useCouriers()
@@ -13,12 +13,42 @@ export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [animationFile, setAnimationFile] = useState<File | null>(null)
+  const [animationPreview, setAnimationPreview] = useState<string | null>(null)
+  const [removeAnimation, setRemoveAnimation] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+    }
+  }, [imagePreview])
+
+  useEffect(() => {
+    return () => {
+      if (animationPreview) URL.revokeObjectURL(animationPreview)
+    }
+  }, [animationPreview])
+
+  function selectImage(file: File | null) {
+    setImageFile(file)
+    setImagePreview(file ? URL.createObjectURL(file) : null)
+  }
+
+  function selectAnimation(file: File | null) {
+    setAnimationFile(file)
+    setAnimationPreview(file ? URL.createObjectURL(file) : null)
+  }
 
   function open(item?: CourierRecord) {
     setError('')
     setNotice('')
     setEditing(Boolean(item))
     setDraft(item ?? blank)
+    selectImage(null)
+    selectAnimation(null)
+    setRemoveAnimation(false)
   }
 
   async function save(item: CourierRecord, method: 'POST' | 'PUT' | 'DELETE') {
@@ -27,9 +57,12 @@ export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
     setError('')
     setNotice('')
     try {
-      const { data } = await changeCourier(token, item, method)
+      const { data } = await changeCourier(token, item, method, imageFile, animationFile, removeAnimation)
       setRecords(data)
       setDraft(null)
+      selectImage(null)
+      selectAnimation(null)
+      setRemoveAnimation(false)
       setNotice(method === 'DELETE' ? 'Entregador removido das novas entregas.' : 'Entregador salvo.')
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) return onUnauthorized()
@@ -42,7 +75,12 @@ export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (draft) void save(draft, editing ? 'PUT' : 'POST')
+    if (!draft) return
+    if (!editing && !imageFile) {
+      setError('Escolha uma imagem para o novo entregador.')
+      return
+    }
+    void save(draft, editing ? 'PUT' : 'POST')
   }
 
   if (failed) return <p role="alert">Não foi possível carregar o catálogo. Recarregue a página.</p>
@@ -88,19 +126,76 @@ export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
               />
             </label>
           ))}
-          <label>
-            Ilustração
-            <select value={draft.art} onChange={(event) => setDraft({ ...draft, art: event.target.value })}>
-              {couriers.map((art) => <option key={art.code} value={art.code}>{art.label}</option>)}
-            </select>
+          <label className="admin-courier-image-field">
+            Imagem do entregador {!editing && <small>(obrigatória)</small>}
+            <input
+              className="sr-only"
+              type="file"
+              required={!editing}
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => selectImage(event.target.files?.[0] ?? null)}
+            />
+            <span className="admin-courier-upload">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+              </svg>
+              <strong>{imageFile ? 'Trocar imagem' : 'Escolher imagem'}</strong>
+              <span>{imageFile?.name ?? 'Clique para selecionar um arquivo'}</span>
+              <small>PNG, JPG ou WebP · até 5 MB</small>
+            </span>
           </label>
+          {(imagePreview || draft.image_url || editing) && (
+            <div className="admin-courier-image-preview">
+              <img
+                src={imagePreview ?? draft.image_url ?? getCourier(draft.art).cardAsset}
+                alt={`Prévia da imagem de ${draft.label || 'entregador'}`}
+              />
+              <span>Imagem do catálogo</span>
+            </div>
+          )}
+          <label className="admin-courier-image-field">
+            Animação da viagem (opcional)
+            <input
+              className="sr-only"
+              type="file"
+              accept="image/gif,image/webp"
+              onChange={(event) => {
+                selectAnimation(event.target.files?.[0] ?? null)
+                event.target.value = ''
+                setRemoveAnimation(false)
+              }}
+            />
+            <span className="admin-courier-upload">
+              <strong>{animationFile ? 'Trocar animação' : 'Escolher animação'}</strong>
+              <span>{animationFile?.name ?? 'Clique para selecionar um arquivo'}</span>
+              <small>GIF ou WebP animado · até 5 MB · prefira fundo transparente</small>
+            </span>
+          </label>
+          {!removeAnimation && (animationPreview || draft.animation_url) && (
+            <div className="admin-courier-image-preview">
+              <img src={animationPreview ?? draft.animation_url ?? ''} alt="Prévia da animação" />
+              <span>Prévia da viagem</span>
+              <button
+                type="button"
+                className="text-button danger"
+                onClick={() => {
+                  selectAnimation(null)
+                  setRemoveAnimation(true)
+                }}
+              >
+                Remover animação
+              </button>
+            </div>
+          )}
           <div className="admin-actions">
-            <img src={getCourier(draft.art).iconAsset} width="54" alt="" />
             <button className="button primary" disabled={busy}>
               {draft.active ? 'Salvar' : 'Salvar e reativar'}
             </button>
             <button className="text-button" type="button" disabled={busy} onClick={() => {
               setDraft(null)
+              selectImage(null)
+              selectAnimation(null)
+              setRemoveAnimation(false)
               setError('')
             }}>
               Cancelar
@@ -113,7 +208,7 @@ export function AdminCouriers({ token, onUnauthorized }: AdminPanelProps) {
       <div className="admin-courier-grid">
         {records.map((item) => (
           <article className="admin-delivery-card" key={item.code}>
-            <img src={getCourier(item.art).cardAsset} alt="" />
+            <img src={item.image_url || getCourier(item.art).cardAsset} alt="" />
             <h3>{item.label}</h3>
             <small>{item.code} · {item.active ? 'Ativo' : 'Removido'}</small>
             <p>{item.description}</p>

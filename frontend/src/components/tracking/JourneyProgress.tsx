@@ -2,6 +2,7 @@ import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { formatRemaining, instant } from '../../utils/dateTime'
 import { progressMarkerTransform } from '../../utils/progressVisual'
 import { handleCourierImageError } from '../delivery/courierImage'
+import { courierJourneyAsset } from '../../domain/delivery/couriers'
 
 interface JourneyProgressProps {
   originLabel: string
@@ -38,7 +39,18 @@ export function JourneyProgress({ originLabel, destinationLabel, progress, couri
       >
         <span className="journey-fill" style={{ width: `${progress}%` }} />
         <span className="courier-icon" style={{ left: `${progress}%`, transform: progressMarkerTransform(progress) }}>
-          <img src={courierOption.iconAsset} alt="" aria-hidden="true" onError={handleCourierImageError} />
+          <img
+            src={courierJourneyAsset(courierOption, window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
+            alt=""
+            aria-hidden="true"
+            onError={(event) => {
+              if (event.currentTarget.getAttribute('src') !== courierOption.iconAsset) {
+                event.currentTarget.src = courierOption.iconAsset
+              } else {
+                handleCourierImageError(event)
+              }
+            }}
+          />
         </span>
         <span className="journey-node start" />
         <span className="journey-node end" />

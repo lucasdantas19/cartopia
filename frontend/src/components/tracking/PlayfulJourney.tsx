@@ -2,6 +2,7 @@ import { useCouriers } from '../../domain/delivery/CourierCatalog'
 import { formatRemaining, instant } from '../../utils/dateTime'
 import { progressMarkerTransform } from '../../utils/progressVisual'
 import { handleCourierImageError } from '../delivery/courierImage'
+import { courierJourneyAsset } from '../../domain/delivery/couriers'
 
 interface PlayfulJourneyProps {
   originLabel: string
@@ -43,7 +44,18 @@ export function PlayfulJourney({ originLabel, destinationLabel, progress, courie
         <span className="playful-journey-node start" />
         <span className="playful-journey-node end" />
         <span className="playful-journey-courier" style={{ left: `${journeyProgress}%`, transform: progressMarkerTransform(journeyProgress) }}>
-          <img src={courierOption.iconAsset} alt="" aria-hidden="true" onError={handleCourierImageError} />
+          <img
+            src={courierJourneyAsset(courierOption, window.matchMedia('(prefers-reduced-motion: reduce)').matches)}
+            alt=""
+            aria-hidden="true"
+            onError={(event) => {
+              if (event.currentTarget.getAttribute('src') !== courierOption.iconAsset) {
+                event.currentTarget.src = courierOption.iconAsset
+              } else {
+                handleCourierImageError(event)
+              }
+            }}
+          />
         </span>
       </div>
       <div className="playful-journey-labels">

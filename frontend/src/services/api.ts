@@ -58,11 +58,12 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const accountToken = getAuthToken()
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
     headers: {
       Accept: 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
       ...options.headers,
     },
@@ -347,12 +348,40 @@ export function fetchCouriers() {
   return request<{ data: CourierRecord[] }>('/couriers')
 }
 
-export function changeCourier(token: string, item: CourierRecord, method: 'POST' | 'PUT' | 'DELETE') {
+export function changeCourier(
+  token: string,
+  item: CourierRecord,
+  method: 'POST' | 'PUT' | 'DELETE',
+  image?: File | null,
+  animation?: File | null,
+  removeAnimation = false,
+) {
   const path = method === 'POST' ? '' : '/' + encodeURIComponent(item.code)
+  let body: BodyInit | undefined
+  let requestMethod = method
+  if (method !== 'DELETE') {
+    if (image || animation) {
+      const form = new FormData()
+      form.append('code', item.code)
+      form.append('label', item.label)
+      form.append('description', item.description)
+      form.append('motto', item.motto)
+      if (image) form.append('image', image)
+      if (animation) form.append('animation', animation)
+      if (removeAnimation) form.append('remove_animation', '1')
+      if (method === 'PUT') {
+        form.append('_method', 'PUT')
+        requestMethod = 'POST'
+      }
+      body = form
+    } else {
+      body = JSON.stringify({ ...item, remove_animation: removeAnimation })
+    }
+  }
   return request<{ data: CourierRecord[] }>('/admin/couriers' + path, {
-    method,
+    method: requestMethod,
     headers: adminHeaders(token),
-    body: method === 'DELETE' ? undefined : JSON.stringify(item),
+    body,
   })
 }
 
