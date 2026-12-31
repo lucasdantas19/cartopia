@@ -99,6 +99,7 @@ it('shows deliveries addressed to the account in its received messages', functio
         'recipient_email' => 'RECIPIENT@example.com',
         'recipient_name' => $recipient->name,
         'unlock_type' => 'hangman',
+        'unlock_password' => 'Nárnia',
     ]))->assertCreated();
     Delivery::where('public_id', $created->json('data.public_id'))->update([
         'starts_at' => CarbonImmutable::now()->subHour(),
