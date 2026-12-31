@@ -11,7 +11,6 @@
   text-align: center;
   box-shadow: var(--shadow-soft);
 }
-.success-icon,
 .state-icon {
   display: inline-grid;
   place-items: center;
@@ -22,6 +21,13 @@
   color: var(--cream);
   background: var(--coral);
   font-size: 1.5rem;
+}
+.success-brand-logo {
+  display: block;
+  width: min(11rem, 65%);
+  height: auto;
+  margin: 0 auto 1.25rem;
+  filter: drop-shadow(0 4px 5px rgba(80, 19, 155, 0.12));
 }
 .success-kicker {
   margin: 0 0 0.55rem;
@@ -43,10 +49,112 @@
   margin-top: 2.4rem;
 }
 .success-share-section h2,
+.success-qr-section h2,
 .success-tracking-section h2 {
   margin-bottom: 0.85rem;
   font: 700 1.35rem var(--display);
   letter-spacing: -0.025em;
+}
+.success-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+.success-share-action {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.86rem;
+}
+.success-share-action svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+.success-share-whatsapp svg {
+  color: #25d366;
+}
+.success-share-access-note {
+  margin: 1.25rem 0 0;
+}
+.success-qr-section {
+  margin-top: 2.4rem;
+  padding-top: 1.8rem;
+  border-top: 1px solid var(--line);
+}
+.success-qr-intro {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.success-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.success-qr-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--cream);
+}
+.success-qr-card h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 1rem var(--display);
+}
+.success-qr-card p {
+  min-height: 2.4em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.success-qr-card img {
+  width: min(100%, 10rem);
+  height: auto;
+  margin-top: 0.45rem;
+  padding: 0.4rem;
+  border: 1px solid #e8ddf5;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+.success-qr-loading {
+  display: grid;
+  width: min(100%, 10rem);
+  aspect-ratio: 1;
+  place-items: center;
+  margin-top: 0.45rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.75rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.success-qr-privacy {
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.success-print-trigger {
+  margin-top: 1.25rem;
+}
+.success-print-card {
+  display: none;
 }
 .dispatch-stamp {
   display: grid;
@@ -192,6 +300,9 @@
     font-size: clamp(2rem, 10vw, 2.5rem);
     line-height: 1.05;
     overflow-wrap: anywhere;
+  }
+  .success-qr-grid {
+    grid-template-columns: 1fr;
   }
   .success-share-section > .button {
     display: flex;
@@ -471,4 +582,84 @@
 .letter-stage .letter-signature {
   color: var(--muted);
   font-size: 0.8rem;
+}
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .success-print-card,
+  .success-print-card * {
+    visibility: visible !important;
+  }
+  .success-print-card {
+    position: fixed;
+    inset: 0;
+    display: flex !important;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18mm;
+    color: #24172d;
+    background: #fff;
+    font:
+      12pt/1.5 Arial,
+      Helvetica,
+      sans-serif;
+    text-align: center;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .success-print-card header {
+    margin-bottom: 1.5rem;
+  }
+  .success-print-card header img {
+    display: block;
+    width: 8rem;
+    height: auto;
+    margin: 0 auto 1.25rem;
+  }
+  .success-print-card header p {
+    margin: 0 0 0.4rem;
+    color: #7028e4;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .success-print-card h1 {
+    margin: 0;
+    color: #50139b;
+    font: 700 2rem/1.2 var(--display, Arial, sans-serif);
+  }
+  .success-print-qr {
+    width: 6cm;
+    height: 6cm;
+    margin: 0 0 1rem;
+    padding: 0.3cm;
+    border: 1px solid #e8ddf5;
+    border-radius: 0.35cm;
+    background: #fff;
+    object-fit: contain;
+  }
+  .success-print-instructions {
+    max-width: 12cm;
+    margin: 0;
+  }
+  .success-print-order {
+    margin: 1.25rem 0 0;
+    color: #62596a;
+    font: 10pt var(--mono, monospace);
+    overflow-wrap: anywhere;
+  }
+  .success-print-privacy {
+    max-width: 12cm;
+    margin: 2rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid #d9d2df;
+    color: #62596a;
+    font-size: 9pt;
+  }
 }

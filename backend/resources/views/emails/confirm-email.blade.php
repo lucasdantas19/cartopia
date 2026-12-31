@@ -9,7 +9,7 @@
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 560px; margin: 0 auto; border-collapse: collapse;">
         <tr>
             <td style="padding: 18px 24px; border-radius: 20px 20px 0 0; background-color: #f3ebff; text-align: center;">
-                <img src="{{ $brandLogoUrl }}" width="190" alt="Cartopia" style="display: block; width: 190px; max-width: 100%; height: auto; margin: 0 auto;">
+                <img src="cid:{{ $brandLogoCid }}" width="190" alt="Cartopia" style="display: block; width: 190px; max-width: 100%; height: auto; margin: 0 auto;">
             </td>
         </tr>
         <tr>
