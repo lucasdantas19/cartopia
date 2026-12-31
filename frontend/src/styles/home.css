@@ -408,11 +408,6 @@
     flex-direction: column;
   }
 }
-@media (max-width: 380px) {
-  .account-navigation nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .delivery-challenge {
   margin: 1.2rem 0 2rem;
   padding: 1.5rem;
@@ -450,18 +445,22 @@
 }
 .delivery-challenge form {
   display: flex;
-  align-items: end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.7rem;
   margin-top: 1rem;
 }
 .delivery-challenge form label {
   display: block;
-  flex: 1;
+  width: 100%;
 }
 .delivery-challenge input {
   display: block;
   width: 100%;
   margin-top: 0.35rem;
+}
+.delivery-challenge form .button {
+  width: 100%;
 }
 .delivery-challenge small {
   display: block;
@@ -472,8 +471,10 @@
   display: block;
   margin: 1rem 0;
   color: var(--coral);
-  font: 700 1.5rem var(--mono);
-  letter-spacing: 0.12em;
+  font: 700 clamp(1rem, 5vw, 1.5rem) var(--mono);
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
 }
 .hangman-lock {
   width: 6.5rem;
@@ -531,7 +532,7 @@
 
 /* Compact home shortcuts and in-transit letters */
 .account-dashboard .account-quick-links {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 0.55rem;
   margin: 0 0 1.35rem;
 }
@@ -561,9 +562,9 @@
   background: #fbf5eb;
 }
 .account-quick-links .courier-shortcut {
-  background: #eff5f3;
+  background: #e4f9ff;
 }
-.account-quick-links .new-letter-shortcut {
+.account-quick-links .agenda-shortcut {
   background: #f4f0fa;
 }
 .account-shortcut-art {
@@ -589,7 +590,7 @@
   color: var(--ink);
   font: 700 1.02rem/1.2 var(--display);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 .account-quick-links .account-shortcut-copy small {
   overflow: hidden;
@@ -606,7 +607,7 @@
 .account-shortcut-badge {
   position: absolute;
   top: 0.45rem;
-  right: 2.45rem;
+  right: 0.5rem;
   display: grid;
   min-width: 1.3rem;
   height: 1.3rem;
@@ -637,11 +638,12 @@
 .account-journeys-heading button {
   flex: none;
   border: 0;
+  min-height: 44px;
   padding: 0.25rem 0;
   color: var(--coral);
   background: transparent;
   cursor: pointer;
-  font: 700 0.74rem var(--body);
+  font: 700 0.85rem var(--body);
 }
 .account-journey-list {
   display: grid;
@@ -674,20 +676,19 @@
   overflow: hidden;
   font: 700 0.9rem var(--display);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 .account-journey-card-topline small {
   flex: none;
   color: var(--coral);
-  font-size: 0.69rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 .account-journey-route {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.7rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.88rem;
+  white-space: normal;
 }
 .account-journey-route span {
   padding-inline: 0.25rem;
@@ -695,7 +696,7 @@
 }
 .account-journey-progress {
   display: block;
-  height: 0.22rem;
+  height: 0.38rem;
   overflow: hidden;
   border-radius: 999px;
   background: #ebe5dd;

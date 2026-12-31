@@ -1,4 +1,4 @@
-import type { CourierOption } from '../../domain/delivery/couriers'
+import { courierJourneyAsset, type CourierOption } from '../../domain/delivery/couriers'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AttributionControl, LngLatBounds, Map, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl'
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -44,14 +44,19 @@ function createCourierElement(courierOption: CourierOption): HTMLDivElement {
   element.setAttribute('role', 'img')
 
   const image = document.createElement('img')
-  image.src = courierOption.iconAsset
+  image.src = courierJourneyAsset(courierOption, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   image.alt = ''
   image.draggable = false
   image.addEventListener('error', () => {
+    const fallback = image.dataset.fallback ?? courierOption.iconAsset
+    if (image.getAttribute('src') !== fallback) {
+      image.src = fallback
+      return
+    }
     image.remove()
     element.classList.add('fallback')
     element.textContent = '✉'
-  }, { once: true })
+  })
   element.appendChild(image)
 
   return element
@@ -82,7 +87,11 @@ export function DeliveryMap({ origin, destination, stops = [], routeLegs = [], h
     const element = marker.getElement()
     const image = element.querySelector('img')
     element.setAttribute('aria-label', `Entregador ${option.label}`)
-    if (image) image.setAttribute('src', option.iconAsset)
+    const src = courierJourneyAsset(option, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (image) {
+      image.dataset.fallback = option.iconAsset
+      if (image.getAttribute('src') !== src) image.setAttribute('src', src)
+    }
   }, [courier, getCourier])
 
   const fitRoute = useCallback((map: Map) => {

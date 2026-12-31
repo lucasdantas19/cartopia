@@ -4,6 +4,7 @@ import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { ActiveMapDelivery } from '../../domain/account/types'
 import { activeMapColors, activeMapPosition, activeMapRoute } from './activeMapRoutes'
 import { useCouriers } from '../../domain/delivery/CourierCatalog'
+import { courierJourneyAsset } from '../../domain/delivery/couriers'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 setWorkerUrl(mapWorkerUrl)
@@ -123,13 +124,17 @@ export function ActiveDeliveriesMap({ deliveries, selectedId, onSelect }: Props)
           }
         })
         const image = document.createElement('img')
-        image.src = courierOption.iconAsset
+        image.src = courierJourneyAsset(courierOption, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         image.alt = ''
         image.draggable = false
         image.addEventListener('error', () => {
+          if (image.getAttribute('src') !== courierOption.iconAsset) {
+            image.src = courierOption.iconAsset
+            return
+          }
           image.remove()
           courier.textContent = '✉'
-        }, { once: true })
+        })
         courier.appendChild(image)
         const marker = new Marker({ element: courier })
           .setLngLat(activeMapPosition(delivery, Date.now()) ?? route.origin)

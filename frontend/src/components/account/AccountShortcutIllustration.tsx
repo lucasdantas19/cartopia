@@ -1,10 +1,21 @@
-type IllustrationKind = 'mailbox' | 'courier' | 'letter'
+type IllustrationKind = 'mailbox' | 'courier' | 'letter' | 'agenda'
 
 interface AccountShortcutIllustrationProps {
   kind: IllustrationKind
 }
 
 export function AccountShortcutIllustration({ kind }: AccountShortcutIllustrationProps) {
+  if (kind === 'agenda') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="13" y="7" width="41" height="50" rx="6" fill="#bd99ff" stroke="#452368" strokeWidth="2.5" />
+        <path d="M8 20h10M8 32h10M8 44h10" stroke="#452368" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="35" cy="25" r="7" fill="#fffcf4" />
+        <path d="M23 45a12 11 0 0 1 24 0Z" fill="#fffcf4" />
+      </svg>
+    )
+  }
+
   if (kind === 'mailbox') {
     return (
       <svg viewBox="0 0 64 64" role="img" aria-label="Caixa postal com cartas">

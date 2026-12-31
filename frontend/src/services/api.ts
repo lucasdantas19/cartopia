@@ -58,11 +58,12 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const accountToken = getAuthToken()
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
     headers: {
       Accept: 'application/json',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(accountToken ? { Authorization: `Bearer ${accountToken}` } : {}),
       ...options.headers,
     },
@@ -105,25 +106,45 @@ function accountListPath(path: string, page: number, params: Record<string, stri
   return withQuery(path, { page, per_page: 5, ...params })
 }
 
-export function fetchAccount(pages: AccountPages = {}, recipientSearch = '') {
-  const recipientsPath = accountListPath('/account/recipients', pages.recipients ?? 1, recipientSearch.trim() ? { search: recipientSearch.trim() } : {})
+export type AccountListFilters = {
+  deliveriesSearch?: string
+  deliveriesStatus?: 'all' | 'journey' | 'delivered'
+  incomingSearch?: string
+  locationsSearch?: string
+  preferencesSearch?: string
+  recipientsSearch?: string
+  trackedSearch?: string
+  trackedStatus?: 'all' | 'journey' | 'delivered'
+}
+
+export function fetchAccount(pages: AccountPages = {}, filters: AccountListFilters = {}) {
+  const params = (search?: string, status?: string) => ({
+    ...(search?.trim() ? { search: search.trim() } : {}),
+    ...(status && status !== 'all' ? { status } : {}),
+  })
 
   return Promise.all([
     request<{ data: AuthUser }>('/auth/me'),
-    request<{ data: AccountDelivery[]; meta: PaginationMeta }>(accountListPath('/account/deliveries', pages.deliveries ?? 1)),
-    request<{ data: SavedLocation[]; meta: PaginationMeta }>(accountListPath('/account/locations', pages.locations ?? 1)),
-    request<{ data: SavedRecipient[]; meta: PaginationMeta }>(recipientsPath),
-    request<{ data: TrackedDelivery[]; meta: PaginationMeta }>(accountListPath('/account/tracked-deliveries', pages.trackedDeliveries ?? 1)),
-    request<{ data: IncomingDelivery[]; meta: PaginationMeta }>(`${accountListPath('/account/incoming-deliveries', pages.unopenedDeliveries ?? 1)}&opened=false`),
-    request<{ data: IncomingDelivery[]; meta: PaginationMeta }>(`${accountListPath('/account/incoming-deliveries', pages.openedLetters ?? 1)}&opened=true`),
+    request<{ data: AccountDelivery[]; meta: PaginationMeta }>(accountListPath('/account/deliveries', pages.deliveries ?? 1, params(filters.deliveriesSearch, filters.deliveriesStatus))),
+    request<{ data: SavedLocation[]; meta: PaginationMeta }>(accountListPath('/account/locations', pages.locations ?? 1, params(filters.locationsSearch))),
+    request<{ data: SavedRecipient[]; meta: PaginationMeta }>(accountListPath('/account/recipients', pages.recipients ?? 1, params(filters.recipientsSearch))),
+    request<{ data: TrackedDelivery[]; meta: PaginationMeta }>(accountListPath('/account/tracked-deliveries', pages.trackedDeliveries ?? 1, params(filters.trackedSearch, filters.trackedStatus))),
+    request<{ data: IncomingDelivery[]; meta: PaginationMeta }>(`${accountListPath('/account/incoming-deliveries', pages.unopenedDeliveries ?? 1, params(filters.incomingSearch))}&opened=false`),
+    request<{ data: IncomingDelivery[]; meta: PaginationMeta }>(`${accountListPath('/account/incoming-deliveries', pages.openedLetters ?? 1, params(filters.incomingSearch))}&opened=true`),
     request<{ data: DeliverySettings }>('/account/delivery-settings'),
-    request<{ data: DeliveryPreference[]; meta: PaginationMeta }>(accountListPath('/account/delivery-preferences', pages.deliveryPreferences ?? 1)),
+    request<{ data: DeliveryPreference[]; meta: PaginationMeta }>(accountListPath('/account/delivery-preferences', pages.deliveryPreferences ?? 1, params(filters.preferencesSearch))),
   ]).then(([user, deliveries, locations, recipients, trackedDeliveries, unopenedDeliveries, openedLetters, deliverySettings, deliveryPreferences]) => ({ ...user.data, deliveries: deliveries.data, locations: locations.data, recipients: recipients.data, trackedDeliveries: trackedDeliveries.data, incomingDeliveries: [...unopenedDeliveries.data, ...openedLetters.data], deliverySettings: deliverySettings.data, deliveryPreferences: deliveryPreferences.data, pagination: { deliveries: deliveries.meta, locations: locations.meta, recipients: recipients.meta, trackedDeliveries: trackedDeliveries.meta, unopenedDeliveries: unopenedDeliveries.meta, openedLetters: openedLetters.meta, deliveryPreferences: deliveryPreferences.meta } }))
 }
 
-export function fetchRecipientDeliveries(recipient: { name: string; email: string | null }, page = 1) {
+export function fetchRecipientDeliveries(
+  recipient: { name: string; email: string | null },
+  page = 1,
+  filters: { search?: string; status?: 'all' | 'journey' | 'delivered' } = {},
+) {
   const params: Record<string, string> = { recipient_name: recipient.name }
   if (recipient.email) params.recipient_email = recipient.email
+  if (filters.search?.trim()) params.search = filters.search.trim()
+  if (filters.status && filters.status !== 'all') params.status = filters.status
 
   return request<{ data: AccountDelivery[]; meta: PaginationMeta }>(
     accountListPath('/account/deliveries', page, params),
@@ -327,12 +348,40 @@ export function fetchCouriers() {
   return request<{ data: CourierRecord[] }>('/couriers')
 }
 
-export function changeCourier(token: string, item: CourierRecord, method: 'POST' | 'PUT' | 'DELETE') {
+export function changeCourier(
+  token: string,
+  item: CourierRecord,
+  method: 'POST' | 'PUT' | 'DELETE',
+  image?: File | null,
+  animation?: File | null,
+  removeAnimation = false,
+) {
   const path = method === 'POST' ? '' : '/' + encodeURIComponent(item.code)
+  let body: BodyInit | undefined
+  let requestMethod = method
+  if (method !== 'DELETE') {
+    if (image || animation) {
+      const form = new FormData()
+      form.append('code', item.code)
+      form.append('label', item.label)
+      form.append('description', item.description)
+      form.append('motto', item.motto)
+      if (image) form.append('image', image)
+      if (animation) form.append('animation', animation)
+      if (removeAnimation) form.append('remove_animation', '1')
+      if (method === 'PUT') {
+        form.append('_method', 'PUT')
+        requestMethod = 'POST'
+      }
+      body = form
+    } else {
+      body = JSON.stringify({ ...item, remove_animation: removeAnimation })
+    }
+  }
   return request<{ data: CourierRecord[] }>('/admin/couriers' + path, {
-    method,
+    method: requestMethod,
     headers: adminHeaders(token),
-    body: method === 'DELETE' ? undefined : JSON.stringify(item),
+    body,
   })
 }
 

@@ -3,6 +3,7 @@ import { InstallAppPrompt } from './InstallAppPrompt'
 import { getAuthToken } from '../../services/api'
 
 interface ShellProps {
+  navigation?: ReactNode
   children: ReactNode
   eyebrow?: string | null
   onHome: () => void
@@ -10,7 +11,7 @@ interface ShellProps {
   onAccount?: () => void
 }
 
-export function Shell({ children, eyebrow = 'Cartas que atravessam mundos', onHome, onPrivacy, onAccount }: ShellProps) {
+export function Shell({ navigation, children, eyebrow = 'Cartas que atravessam mundos', onHome, onPrivacy, onAccount }: ShellProps) {
   const signedIn = Boolean(getAuthToken())
 
   return (
@@ -19,10 +20,12 @@ export function Shell({ children, eyebrow = 'Cartas que atravessam mundos', onHo
         <button className="brand" type="button" onClick={onHome} aria-label="Voltar para o início">
           <img className="brand-logo" src="/brand/logo-horizontal.svg" alt="Cartopia" />
         </button>
-        <span className="topbar-note">
-          <span className="topbar-route" aria-hidden="true"><i /><b>· · ·</b><i /></span>
-          Cada mensagem, uma aventura.
-        </span>
+        {navigation ?? (
+          <span className="topbar-note">
+            <span className="topbar-route" aria-hidden="true"><i /><b>· · ·</b><i /></span>
+            Cada mensagem, uma aventura.
+          </span>
+        )}
         {onAccount && (
           <button className="account-link" type="button" onClick={onAccount}>
             <span className="account-link-icon" aria-hidden="true">

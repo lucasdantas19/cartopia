@@ -12,10 +12,30 @@ class AccountTrackingController extends AccountController
 {
     public function index(Request $request): JsonResponse
     {
-        $tracked = $request->user()->trackedDeliveries()
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'status' => ['nullable', 'in:journey,delivered'],
+        ]);
+        $query = $request->user()->trackedDeliveries()
             ->with('delivery')
-            ->latest()
-            ->paginate($this->pageSize($request));
+            ->latest();
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.mb_strtolower($search).'%';
+            $query->where(function ($trackedQuery) use ($like): void {
+                $trackedQuery->whereRaw('LOWER(COALESCE(label, \'\')) LIKE ?', [$like])
+                    ->orWhereHas('delivery', fn ($deliveryQuery) => $deliveryQuery
+                        ->whereRaw('LOWER(recipient_name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(origin) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(destination) LIKE ?', [$like]));
+            });
+        }
+        if (($filters['status'] ?? null) === 'journey') {
+            $query->whereHas('delivery', fn ($deliveryQuery) => $deliveryQuery->where('arrives_at', '>', now('UTC')));
+        } elseif (($filters['status'] ?? null) === 'delivered') {
+            $query->whereHas('delivery', fn ($deliveryQuery) => $deliveryQuery->where('arrives_at', '<=', now('UTC')));
+        }
+        $tracked = $query->paginate($this->pageSize($request));
 
         return response()->json(['data' => $tracked->getCollection()->map(fn (TrackedDelivery $item): array => [
             'id' => $item->id,

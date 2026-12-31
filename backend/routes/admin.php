@@ -6,6 +6,8 @@ use App\Http\Controllers\CourierController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/couriers', [CourierController::class, 'index']);
+Route::get('/couriers/assets/{filename}', [CourierController::class, 'asset'])
+    ->where('filename', '[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)');
 
 Route::middleware('admin.access')->prefix('admin')->group(function (): void {
     Route::post('/couriers', [CourierController::class, 'store']);

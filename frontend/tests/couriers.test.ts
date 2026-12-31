@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { catalogOptions, couriers, getCourier } from '../src/domain/delivery/couriers.ts'
+import { catalogOptions, courierJourneyAsset, couriers, getCourier } from '../src/domain/delivery/couriers.ts'
 
 test('lists all supported couriers with assets', () => {
   assert.deepEqual(couriers.map((courier) => courier.code), ['paper-swallow', 'postal-cat', 'little-dragon'])
@@ -24,4 +24,22 @@ test('catalog entries retain their own identity and only reuse bundled artwork',
   assert.equal(item.label, record.label)
   assert.equal(item.iconAsset, getCourier('postal-cat').iconAsset)
   assert.equal(fallback.cardAsset, getCourier('paper-swallow').cardAsset)
+})
+
+test('uses uploaded art in the catalog and animation only for journeys', () => {
+  const [item] = catalogOptions([{
+    code: 'carta-alada',
+    label: 'Carta Alada',
+    description: 'Leve',
+    motto: 'Vamos!',
+    active: true,
+    art: 'custom',
+    image_url: '/storage/couriers/letter.png',
+    animation_url: '/storage/couriers/letter.webp',
+  }])
+  assert.equal(item.cardAsset, '/storage/couriers/letter.png')
+  assert.equal(item.iconAsset, '/storage/couriers/letter.png')
+  assert.equal(courierJourneyAsset(item), '/storage/couriers/letter.webp')
+  assert.equal(courierJourneyAsset(item, true), item.iconAsset)
+  assert.equal(courierJourneyAsset({ ...item, animation_url: null }), item.iconAsset)
 })

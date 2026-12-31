@@ -275,6 +275,24 @@ export default function MailboxScreen() {
   }
 
   function openLetter(delivery: AccountDelivery) {
+    if (
+      delivery.status === 'DELIVERED'
+      && !delivery.opened_at
+      && (delivery.unlock_type === 'password' || delivery.unlock_type === 'hangman')
+      && session?.token
+    ) {
+      router.push({
+        pathname: '/unlock/[publicId]',
+        params: {
+          publicId: delivery.public_id,
+          token: session.token,
+          method: delivery.unlock_type,
+          fromAccount: '1',
+        },
+      })
+      return
+    }
+
     router.push({
       pathname: '/correspondence/[publicId]',
       params: {

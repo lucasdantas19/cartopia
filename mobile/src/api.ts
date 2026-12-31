@@ -353,5 +353,5 @@ export function resetDeliveryChallenge(publicId: string, token: string) {
 }
 
 export function fetchCouriers() {
-  return request<{ data: { code: string; label: string; active: boolean; art: string }[] }>('/couriers')
+  return request<{ data: { code: string; label: string; active: boolean; art: string; image_url?: string | null; animation_url?: string | null }[] }>('/couriers')
 }

@@ -7,6 +7,8 @@ export interface CourierOption {
   motto: string
   cardAsset: string
   iconAsset: string
+  image_url?: string | null
+  animation_url?: string | null
 }
 
 export const couriers: CourierOption[] = [
@@ -26,11 +28,21 @@ export interface CourierRecord {
   motto: string
   art: string
   active: boolean
+  image_url?: string | null
+  animation_url?: string | null
 }
 
 export function catalogOptions(records: CourierRecord[]) {
   return records.map((record) => {
     const { cardAsset, iconAsset } = getCourier(record.art)
-    return { ...record, cardAsset, iconAsset }
+    return {
+      ...record,
+      cardAsset: record.image_url || cardAsset,
+      iconAsset: record.image_url || iconAsset,
+    }
   })
+}
+
+export function courierJourneyAsset(courier: CourierOption, reducedMotion = false) {
+  return !reducedMotion && courier.animation_url ? courier.animation_url : courier.iconAsset
 }

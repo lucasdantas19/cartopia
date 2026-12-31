@@ -4,6 +4,8 @@ use App\Models\Delivery;
 use App\Models\User;
 use App\Services\CreateDelivery;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     config(['deliveries.admin_token' => 'test-admin-token']);
@@ -66,11 +68,13 @@ it('caps the global map at five upcoming mappable arrivals without private conte
 });
 
 it('manages the catalog while retaining historical couriers and a working default', function () {
-    $fields = ['code' => 'gato-azul', 'label' => 'Gato', 'art' => 'postal-cat', 'motto' => 'Já vou!', 'description' => 'Rápido'];
+    Storage::fake('public');
+    $fields = ['code' => 'gato-azul', 'label' => 'Gato', 'motto' => 'Já vou!', 'description' => 'Rápido'];
     $url = '/api/v1/admin/couriers';
     $this->withToken('test-admin-token');
-    $this->postJson($url, ['art' => 'invalid'] + $fields)->assertUnprocessable();
-    $this->postJson($url, $fields)->assertCreated();
+    $this->postJson($url, $fields)->assertUnprocessable()->assertJsonValidationErrors('image');
+    $this->post($url, $fields + ['image' => UploadedFile::fake()->image('gato.png')], ['Accept' => 'application/json'])
+        ->assertCreated()->assertJsonPath('data.3.art', 'custom');
     $this->postJson($url, $fields)->assertUnprocessable();
     $this->withToken('test-admin-token')->putJson("$url/gato-azul", ['label' => 'Azul'] + $fields)->assertJsonPath('data.3.label', 'Azul');
     $payload = deliveryPayload(['courier' => 'gato-azul']);
@@ -83,4 +87,45 @@ it('manages the catalog while retaining historical couriers and a working defaul
     $this->deleteJson("$url/little-dragon")->assertUnprocessable();
     $this->withoutToken()->postJson('/api/v1/deliveries', deliveryPayload())->assertCreated()->assertJsonPath('data.courier', 'little-dragon');
     $this->withToken('test-admin-token')->putJson("$url/gato-azul", $fields)->assertJsonPath('data.3.active', true);
+});
+
+it('stores and serves an uploaded courier image from the public catalog', function () {
+    Storage::fake('public');
+    $url = '/api/v1/admin/couriers';
+    $fields = [
+        'code' => 'fox-runner',
+        'label' => 'Raposa',
+        'motto' => 'Sempre encontra o caminho.',
+        'description' => 'Atenta e veloz.',
+        'image' => UploadedFile::fake()->image('fox.png'),
+        'animation' => UploadedFile::fake()->image('fox.gif'),
+    ];
+
+    $response = $this->withToken('test-admin-token')
+        ->post($url, $fields, ['Accept' => 'application/json'])
+        ->assertCreated();
+
+    $imageUrl = $response->json('data.3.image_url');
+    expect($imageUrl)->toContain('/api/couriers/assets/');
+    $animationUrl = $response->json('data.3.animation_url');
+    expect($animationUrl)->toContain('/api/couriers/assets/');
+    expect(Storage::disk('public')->allFiles('couriers'))->toHaveCount(2);
+    $this->get(parse_url($imageUrl, PHP_URL_PATH))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->get(parse_url($animationUrl, PHP_URL_PATH))->assertOk();
+    $this->get('/api/couriers/assets/unknown.webp')->assertNotFound();
+
+    $this->getJson('/api/v1/couriers')
+        ->assertOk()
+        ->assertJsonPath('data.3.image_url', $imageUrl)
+        ->assertJsonPath('data.3.animation_url', $animationUrl);
+
+    unset($fields['image'], $fields['animation'], $fields['code']);
+    $this->putJson("$url/fox-runner", $fields)
+        ->assertOk()->assertJsonPath('data.3.animation_url', $animationUrl);
+    $this->putJson("$url/fox-runner", $fields + ['remove_animation' => true])
+        ->assertOk()->assertJsonPath('data.3.animation_url', null)
+        ->assertJsonPath('data.3.image_url', $imageUrl);
+    expect(Storage::disk('public')->allFiles('couriers'))->toHaveCount(1);
+    $this->get(parse_url($animationUrl, PHP_URL_PATH))->assertNotFound();
+    $this->get(parse_url($imageUrl, PHP_URL_PATH))->assertOk();
 });
