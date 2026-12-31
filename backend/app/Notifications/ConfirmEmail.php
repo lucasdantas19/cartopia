@@ -18,10 +18,14 @@ class ConfirmEmail extends Notification
     {
         return (new MailMessage)
             ->subject('Confirme seu e-mail no Cartopia')
-            ->greeting('Olá!')
-            ->line('Seu código de confirmação é '.$this->code.'.')
-            ->line('Ele vale por 10 minutos. Digite-o apenas na sua conta do Cartopia.')
-            ->line('Se você não fez este pedido, ignore a mensagem e não compartilhe o código.')
-            ->salutation('Equipe Cartopia');
+            ->view('emails.confirm-email', [
+                'code' => $this->code,
+                'name' => $notifiable->name ?? null,
+                'brandLogoUrl' => rtrim(config('app.frontend_url'), '/').'/brand/logo-horizontal.svg',
+            ])
+            ->text('emails.confirm-email-text', [
+                'code' => $this->code,
+                'name' => $notifiable->name ?? null,
+            ]);
     }
 }

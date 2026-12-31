@@ -263,6 +263,7 @@ export function LocationPicker({
   }
 
   const searchAvailable = Boolean(resolveMapboxAccessToken(import.meta.env))
+  const hasCoordinates = location?.latitude !== undefined && location.longitude !== undefined
   return (
     <div className="location-picker">
       <div className="location-search" role="search">
@@ -333,41 +334,44 @@ export function LocationPicker({
           </p>
         )}
       </div>
-      <div className="location-picker-fields">
-        <input
-          aria-label="Nome da localização"
-          maxLength={160}
-          value={location?.label ?? ''}
-          disabled={confirmSelection && !location}
-          placeholder="Nome do lugar ou momento"
-          onChange={(event) => onChange({
-            label: event.target.value,
-            latitude: location?.latitude,
-            longitude: location?.longitude,
-          })}
-        />
-        {location && !confirmSelection && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              setOpen(false)
-              onClear()
-            }}
-          >
-            {clearLabel}
-          </button>
-        )}
-        {showCloseButton && (
-          <button
-            type="button"
-            className="text-button location-picker-close"
-            onClick={() => setOpen(false)}
-          >
-            Concluir escolha
-          </button>
-        )}
-      </div>
+      {(hasCoordinates || showCloseButton) && (
+        <div className="location-picker-fields">
+          {hasCoordinates && (
+            <input
+              aria-label="Nome da localização"
+              maxLength={160}
+              value={location.label}
+              placeholder="Nome do lugar ou momento"
+              onChange={(event) => onChange({
+                label: event.target.value,
+                latitude: location.latitude,
+                longitude: location.longitude,
+              })}
+            />
+          )}
+          {location && !confirmSelection && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setOpen(false)
+                onClear()
+              }}
+            >
+              {clearLabel}
+            </button>
+          )}
+          {showCloseButton && (
+            <button
+              type="button"
+              className="text-button location-picker-close"
+              onClick={() => setOpen(false)}
+            >
+              Concluir escolha
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
